@@ -20,7 +20,7 @@ Save it privately. Never publish it on the site.
 
 ## Summary
 
-[2 to 4 sentences. Overall state, the biggest risks, and what's already fixed.]
+[2 to 4 sentences. What we found, what we fixed, and what's left for the client or lawyer.]
 
 | Severity | Found | Fixed | Open |
 |---|---|---|---|
@@ -31,6 +31,27 @@ Save it privately. Never publish it on the site.
 
 **Launch recommendation:** [Ready | Ready after the open Critical/High items are done | Not ready]
 
+## What we fixed
+
+| ID | Fix | Where |
+|---|---|---|
+| A3 | Wrote alt text for [N] images | [pages] |
+| W2 | Converted [N] images to WebP | Site-wide |
+| P1 | Created privacy policy page (draft, needs lawyer review) | /privacy.html |
+
+**Before and after**
+
+| Measure | Before | After |
+|---|---|---|
+| Critical + High findings | | |
+| Total image weight | | |
+| Lighthouse accessibility (home) | | |
+| Lighthouse performance (home, mobile) | | |
+
+## What's still open
+
+[Everything not fixed, in the format below. Each says who owns it and what we already prepared for them.]
+
 ## Findings
 
 ### Critical
@@ -40,7 +61,7 @@ Save it privately. Never publish it on the site.
 - **Why it matters:** [one plain line]
 - **Fix:** [what to do]
 - **Owner:** [Build | Client | Lawyer | Specialist]
-- **Status:** [Fixed | Needs input | Open]
+- **Status:** [Fixed | Drafted | Needs input | Open]
 
 ### High
 ...

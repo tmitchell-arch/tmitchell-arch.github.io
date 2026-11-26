@@ -4,7 +4,7 @@ Last reviewed: November 2026. Items marked **(verify)** cite dates, dollar figur
 
 This is not legal advice. It's a build-team checklist for catching common risks before launch. Anything marked **Lawyer** needs a qualified attorney in the client's jurisdiction.
 
-How to use it: run every **core** section (P, T, A, C, I, B, F, S) on every site. Run **E** if the site sells anything. Run the matching **X** industry module.
+How to use it: run every **core** section (P, T, A, W, C, I, B, F, S) on every site. Fix steps for each check are in `remediation.md`. Run **E** if the site sells anything. Run the matching **X** industry module.
 
 ---
 
@@ -63,6 +63,20 @@ Why it matters: thousands of ADA website lawsuits are filed every year in the US
 | A17 | Color isn't the only signal | Links in body text are underlined or otherwise marked. Charts and status messages don't rely on color alone. |
 | A18 | Iframes have a `title` | |
 | A19 | Test with a screen reader | VoiceOver (Mac/iPhone) or NVDA (Windows) on the main flows: home, contact form, checkout or donation. |
+
+## W. Performance and page weight (core)
+
+Slow sites lose visitors and rank lower in search. Heavy pages also cost mobile visitors data. Google uses Core Web Vitals (loading speed, layout shift, responsiveness) as a ranking signal.
+
+| ID | Check | Notes |
+|---|---|---|
+| W1 | No oversized images | Flag anything over 300 KB, and treat over 1 MB as urgent. Most web images should be under 200 KB and no wider than 2000px. |
+| W2 | Images in a modern format | WebP is usually 25 to 35% smaller than JPG or PNG. Use SVG for logos and icons. Replace animated GIFs with `<video>`. |
+| W3 | Images have `width` and `height` | Prevents the page from jumping as images load. |
+| W4 | Lazy loading below the fold | `loading="lazy"` on images past the first screen. Not on the hero. |
+| W5 | Fonts are lean | Self-hosted, only the weights used, `font-display: swap`. |
+| W6 | Scripts don't block the page | `defer` where possible, unused libraries removed, no dev-only CDNs in production. |
+| W7 | Lighthouse performance score | Aim for 90+ on mobile. Run it on the home page and the heaviest page. |
 
 ## C. Claims, reviews, and advertising (core)
 

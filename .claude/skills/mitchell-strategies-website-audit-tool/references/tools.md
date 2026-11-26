@@ -2,6 +2,8 @@
 
 Last reviewed: November 2026. Prices and features change. Check current terms before recommending one to a client.
 
+Use this list two ways: recommend tools when code alone can't solve a problem, and set them up when the client approves. If a tool was already set up well on another Mitchell Strategies site, reuse that setup.
+
 No tool makes a site compliant on its own. Automated accessibility testing catches roughly a third of issues. The rest needs a human check.
 
 ## Accessibility testing
@@ -20,6 +22,15 @@ No tool makes a site compliant on its own. Automated accessibility testing catch
 ### Avoid: accessibility overlays
 
 Don't install accessiBe, UserWay, AudioEye's toolbar, EqualWeb, or similar "one line of code" widgets. They don't fix the underlying code. Sites using them keep getting sued. Many disabled users find them harmful. The FTC fined accessiBe $1M in 2025 for misleading claims about what it does. If a client already has one, recommend removing it and fixing the code.
+
+## Image optimization and speed
+
+| Tool | Cost | Use it for |
+|---|---|---|
+| `scripts/optimize_images.py` | Free | Converts to WebP, resizes, updates references. Built into this skill. |
+| Squoosh (squoosh.app) | Free | Compare formats and quality by eye for one image. |
+| PageSpeed Insights (pagespeed.web.dev) | Free | Real-world Core Web Vitals for a live URL. |
+| Cloudinary, ImageKit, or the host's image CDN | Free tier | Automatic resizing and format selection for big image libraries. |
 
 ## Privacy policies and legal documents
 

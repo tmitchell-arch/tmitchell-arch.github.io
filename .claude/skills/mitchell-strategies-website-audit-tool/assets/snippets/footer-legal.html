@@ -1,0 +1,44 @@
+<!--
+  Legal footer block. Put it in the shared footer so it appears on every page.
+  Remove links to pages the site doesn't need (e.g., refund policy if nothing is sold).
+-->
+<footer class="site-footer-legal">
+  <div class="footer-contact">
+    <p><strong>[BUSINESS LEGAL NAME]</strong></p>
+    <address>
+      [STREET ADDRESS]<br>
+      [CITY, STATE ZIP]<br>
+      <a href="tel:+1[PHONE DIGITS]">[PHONE]</a><br>
+      <a href="mailto:[EMAIL]">[EMAIL]</a>
+    </address>
+    <!-- Industry lines if needed, e.g.:
+      <p>Federally insured by NCUA. Equal Housing Opportunity.</p>
+      <p>[ORGANIZATION] is a 501(c)(3) nonprofit. EIN [XX-XXXXXXX].</p>
+      <p>License #[NUMBER]</p>
+    -->
+  </div>
+
+  <nav aria-label="Legal">
+    <ul class="footer-legal-links">
+      <li><a href="/privacy.html">Privacy Policy</a></li>
+      <li><a href="/terms.html">Terms of Use</a></li>
+      <li><a href="/accessibility.html">Accessibility</a></li>
+      <li><a href="/cookies.html">Cookie Policy</a></li>
+      <li><a href="#" data-cookie-settings>Cookie Settings</a></li>
+      <li><a href="/refunds.html">Refund Policy</a></li>
+    </ul>
+  </nav>
+
+  <p class="footer-copyright">&copy; <span data-year>[YEAR]</span> [BUSINESS LEGAL NAME]. All rights reserved.</p>
+</footer>
+
+<style>
+  .site-footer-legal { font-size: 0.95rem; line-height: 1.6; }
+  .site-footer-legal address { font-style: normal; }
+  .footer-legal-links { list-style: none; padding: 0; margin: 1rem 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+  .footer-legal-links a { display: inline-block; padding: 0.25rem 0; min-height: 24px; text-decoration: underline; }
+</style>
+
+<script>
+  document.querySelectorAll('[data-year]').forEach(function (el) { el.textContent = new Date().getFullYear(); });
+</script>

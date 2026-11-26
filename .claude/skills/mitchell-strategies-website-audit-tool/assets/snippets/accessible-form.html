@@ -1,0 +1,84 @@
+<!--
+  Accessible contact form with consent done right.
+  - Every field has a visible label
+  - Required fields marked in text
+  - Errors are text, tied to the field, and announced
+  - Marketing consent is optional and unchecked
+  - Privacy note next to the submit button
+  Replace the action with the client's form endpoint (Formspree, Netlify, etc.).
+-->
+<form class="a11y-form" action="[FORM ENDPOINT]" method="post" novalidate>
+  <p class="form-hint">Fields marked <span aria-hidden="true">*</span> are required.</p>
+
+  <div class="field">
+    <label for="name">Name <span aria-hidden="true">*</span><span class="visually-hidden">(required)</span></label>
+    <input id="name" name="name" type="text" autocomplete="name" required aria-describedby="name-error">
+    <p id="name-error" class="field-error" role="alert" hidden>Please enter your name.</p>
+  </div>
+
+  <div class="field">
+    <label for="email">Email <span aria-hidden="true">*</span><span class="visually-hidden">(required)</span></label>
+    <input id="email" name="email" type="email" autocomplete="email" required aria-describedby="email-error">
+    <p id="email-error" class="field-error" role="alert" hidden>Please enter a valid email, like name@example.com.</p>
+  </div>
+
+  <div class="field">
+    <label for="phone">Phone (optional)</label>
+    <input id="phone" name="phone" type="tel" autocomplete="tel">
+  </div>
+
+  <div class="field">
+    <label for="message">How can we help? <span aria-hidden="true">*</span><span class="visually-hidden">(required)</span></label>
+    <textarea id="message" name="message" rows="5" required aria-describedby="message-hint message-error"></textarea>
+    <p id="message-hint" class="field-hint">Please don't include account numbers, medical details, or other sensitive information.</p>
+    <p id="message-error" class="field-error" role="alert" hidden>Please enter a message.</p>
+  </div>
+
+  <div class="field field-check">
+    <input id="newsletter" name="newsletter_opt_in" type="checkbox" value="yes">
+    <label for="newsletter">Send me occasional emails with news and updates. Unsubscribe anytime.</label>
+  </div>
+
+  <!-- Honeypot spam trap: hidden from people and screen readers -->
+  <div aria-hidden="true" style="position:absolute;left:-9999px;">
+    <label for="website">Leave this empty</label>
+    <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+  </div>
+
+  <p class="form-note">We'll use your information to respond to your message. See our <a href="/privacy.html">Privacy Policy</a>.</p>
+  <button type="submit">Send message</button>
+  <p class="form-status" role="status" aria-live="polite"></p>
+</form>
+
+<style>
+  .a11y-form .field { margin-bottom: 1.25rem; }
+  .a11y-form label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
+  .a11y-form input[type="text"], .a11y-form input[type="email"], .a11y-form input[type="tel"], .a11y-form textarea {
+    width: 100%; padding: 0.7rem; font: inherit; border: 2px solid #6b6b6b; border-radius: 4px; box-sizing: border-box;
+  }
+  .a11y-form .field-check { display: flex; gap: 0.6rem; align-items: flex-start; }
+  .a11y-form .field-check label { font-weight: 400; margin: 0; }
+  .a11y-form .field-check input { width: 1.25rem; height: 1.25rem; margin-top: 0.15rem; }
+  .a11y-form .field-error { color: #b00020; font-weight: 600; margin: 0.35rem 0 0; }
+  .a11y-form .field-error::before { content: "Error: "; }
+  .a11y-form [aria-invalid="true"] { border-color: #b00020; }
+  .a11y-form .field-hint, .a11y-form .form-note, .a11y-form .form-hint { font-size: 0.95rem; color: #3d3d3d; }
+  .a11y-form button { min-height: 44px; padding: 0.75rem 1.5rem; font: inherit; font-weight: 600; cursor: pointer; }
+</style>
+
+<script>
+  document.querySelectorAll('.a11y-form').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      var firstBad = null;
+      form.querySelectorAll('[required]').forEach(function (field) {
+        var err = document.getElementById(field.id + '-error');
+        var ok = field.value.trim() !== '' && (field.type !== 'email' || /.+@.+\..+/.test(field.value));
+        field.setAttribute('aria-invalid', ok ? 'false' : 'true');
+        if (err) err.hidden = ok;
+        if (!ok && !firstBad) firstBad = field;
+      });
+      if (form.website && form.website.value) { e.preventDefault(); return; }
+      if (firstBad) { e.preventDefault(); firstBad.focus(); }
+    });
+  });
+</script>

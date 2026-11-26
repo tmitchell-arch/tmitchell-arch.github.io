@@ -1,0 +1,89 @@
+<!--
+  Lightweight consent banner. No outside service, no cost.
+
+  Good for: US-focused sites with a few analytics or marketing tools.
+  Use a paid consent manager instead (CookieYes, Cookiebot, Osano) when the site targets EU/UK visitors,
+  runs ad pixels, has many tools, or needs Google Consent Mode v2. See references/tools.md.
+
+  HOW IT WORKS
+  Trackers don't load until the visitor accepts. Change each tracker script from:
+    <script src="https://www.googletagmanager.com/gtag/js?id=G-XXXX"></script>
+  to:
+    <script type="text/plain" data-consent="analytics" data-src="https://www.googletagmanager.com/gtag/js?id=G-XXXX"></script>
+  Inline tracker code works the same way:
+    <script type="text/plain" data-consent="marketing"> fbq('init', '...'); </script>
+
+  Categories: "analytics" and "marketing". Essential scripts stay as normal <script> tags.
+  A "Cookie Settings" link anywhere with data-cookie-settings reopens the banner.
+  If the browser sends Global Privacy Control, marketing stays off.
+
+  TEST IT: decline, then check the browser's Network tab. No tracker requests should appear.
+-->
+<div id="consent-banner" class="consent-banner" role="region" aria-label="Cookie choices" hidden>
+  <div class="consent-inner">
+    <p id="consent-text">
+      We use cookies to understand how our site is used and to improve it.
+      You can accept or decline non-essential cookies. See our <a href="/cookies.html">Cookie Policy</a>.
+    </p>
+    <div class="consent-actions">
+      <button type="button" data-consent-choice="decline">Decline</button>
+      <button type="button" data-consent-choice="accept">Accept</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .consent-banner { position: fixed; inset: auto 0 0 0; z-index: 9999; background: #111; color: #fff; padding: 1rem 1.25rem; box-shadow: 0 -2px 12px rgba(0,0,0,.25); }
+  .consent-inner { max-width: 70rem; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+  .consent-inner p { margin: 0; flex: 1 1 28rem; line-height: 1.5; }
+  .consent-inner a { color: #fff; text-decoration: underline; }
+  .consent-actions { display: flex; gap: 0.75rem; }
+  /* Both buttons get equal weight. Regulators object to a hidden or faded "Decline." */
+  .consent-actions button { min-height: 44px; min-width: 7rem; padding: 0.6rem 1.25rem; font: inherit; font-weight: 600; border: 2px solid #fff; border-radius: 4px; cursor: pointer; background: #fff; color: #111; }
+  .consent-actions button[data-consent-choice="decline"] { background: transparent; color: #fff; }
+</style>
+
+<script>
+(function () {
+  var KEY = 'site-consent-v1';
+  var banner = document.getElementById('consent-banner');
+  var gpc = navigator.globalPrivacyControl === true;
+
+  function read() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+  function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }
+
+  function load(categories) {
+    document.querySelectorAll('script[type="text/plain"][data-consent]').forEach(function (old) {
+      if (categories.indexOf(old.getAttribute('data-consent')) === -1 || old.dataset.loaded) return;
+      var s = document.createElement('script');
+      if (old.dataset.src) { s.src = old.dataset.src; s.async = true; }
+      else { s.text = old.text; }
+      old.dataset.loaded = '1';
+      old.parentNode.insertBefore(s, old.nextSibling);
+    });
+  }
+
+  function apply(choice) {
+    if (choice === 'accept') load(gpc ? ['analytics'] : ['analytics', 'marketing']);
+  }
+
+  function show() { banner.hidden = false; banner.querySelector('button').focus(); }
+
+  banner.addEventListener('click', function (e) {
+    var choice = e.target.getAttribute('data-consent-choice');
+    if (!choice) return;
+    save({ choice: choice, date: new Date().toISOString() });
+    banner.hidden = true;
+    apply(choice);
+  });
+
+  document.addEventListener('click', function (e) {
+    var link = e.target.closest('[data-cookie-settings]');
+    if (link) { e.preventDefault(); show(); }
+  });
+
+  var saved = read();
+  if (saved && saved.choice) apply(saved.choice);
+  else banner.hidden = false;
+})();
+</script>
