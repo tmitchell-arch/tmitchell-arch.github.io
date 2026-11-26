@@ -70,6 +70,8 @@ python3 <skill-folder>/scripts/optimize_images.py <site-folder> --max-width 2000
 
 - Makes a `.webp` copy next to each JPG/PNG, resized to the max width if larger. Originals stay.
 - `--update-html` swaps `src` references in HTML and CSS to the new `.webp` files when the WebP is smaller. Run without it first to preview the savings.
+- Add `--site-url https://clientsite.com` if the pages use full URLs to their own images.
+- Use `--dry-run` to preview the savings without writing anything. Big sites take a few minutes.
 - Skips files where WebP isn't smaller, plus SVGs and GIFs (animated GIFs should become `<video>` instead, which is a manual fix).
 - Keep logos and icons as SVG where possible.
 - After converting, confirm the site still looks right, then ask the client before deleting the originals.

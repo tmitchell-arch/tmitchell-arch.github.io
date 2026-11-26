@@ -13,6 +13,7 @@ Usage:
   --dry-run      Show what would happen. Writes nothing.
   --update-html  Point <img src>, srcset, and CSS url() references at the .webp files.
                  Only for images where the WebP is actually smaller.
+  --site-url     The site's own address, so full URLs to it (https://example.com/img.png) get updated too.
 
 Needs Pillow (pip install Pillow) or Google's cwebp command-line tool.
 """
@@ -144,7 +145,7 @@ def optimize(root, max_width, quality, min_kb, dry_run):
 REF_RE = re.compile(r"""(?P<url>[^\s"'()<>,]+?\.(?:jpe?g|png))(?=[\s"'()<>,?#]|$)""", re.I)
 
 
-def update_refs(root, converted, dry_run):
+def update_refs(root, converted, dry_run, site_url=None):
     """Swap references to converted images. Only touches paths that resolve to a converted file."""
     targets = {os.path.normpath(os.path.join(root, c["file"])) for c in converted}
     changes = []
@@ -161,14 +162,20 @@ def update_refs(root, converted, dry_run):
             def swap(m):
                 nonlocal count
                 url = m.group("url")
+                prefix = ""
+                if site_url and url.lower().startswith(site_url.lower()):
+                    prefix, url = url[:len(site_url)], url[len(site_url):]
+                    if not url.startswith("/"):
+                        url = "/" + url
+                        prefix = prefix.rstrip("/")
                 if re.match(r"^(?:[a-z]+:)?//", url, re.I) or url.startswith("data:"):
                     return url
                 local = unquote(url)
                 full = os.path.join(root, local.lstrip("/")) if local.startswith("/") else os.path.join(dirpath, local)
                 if os.path.normpath(full) in targets:
                     count += 1
-                    return re.sub(r"\.(?:jpe?g|png)$", ".webp", url, flags=re.I)
-                return url
+                    return prefix + re.sub(r"\.(?:jpe?g|png)$", ".webp", url, flags=re.I)
+                return prefix + url
 
             new = REF_RE.sub(swap, text)
             if count:
@@ -187,6 +194,7 @@ def main():
     ap.add_argument("--min-kb", type=int, default=20, help="Skip images smaller than this")
     ap.add_argument("--update-html", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--site-url", help="The site's own address (e.g. https://example.com) so full URLs to it count as local files")
     ap.add_argument("--report", help="Write a JSON report here")
     args = ap.parse_args()
 
@@ -217,7 +225,7 @@ def main():
 
     changes = []
     if args.update_html and usable:
-        changes = update_refs(root, usable, args.dry_run)
+        changes = update_refs(root, usable, args.dry_run, args.site_url.rstrip('/') + '/' if args.site_url else None)
         n = sum(c["references"] for c in changes)
         print("\n%s %d reference(s) in %d file(s)" % ("Would update" if args.dry_run else "Updated", n, len(changes)))
         for c in changes:
