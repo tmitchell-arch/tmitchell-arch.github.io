@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Site Auditor: static scanner for client websites.
+Mitchell Strategies Website Audit Tool: static scanner for client websites.
 
 Scans HTML, CSS, and JS files for common legal-risk and accessibility problems:
 missing alt text, unlabeled fields, low contrast, trackers and pixels, consent
@@ -417,7 +417,9 @@ class PageParser(HTMLParser):
                 self.robots = a.get("content", "")
         elif tag == "img":
             self.imgs.append({"line": line, "src": a.get("src", ""), "alt": a.get("alt"),
-                              "role": role, "aria_hidden": a.get("aria-hidden") == "true"})
+                              "role": role, "aria_hidden": a.get("aria-hidden") == "true",
+                              "width": a.get("width"), "height": a.get("height"),
+                              "loading": a.get("loading", ""), "srcset": a.get("srcset", "")})
             if self._named and a.get("alt"):
                 self._named[-1]["text"] += " " + a["alt"]
             self.resources.append((line, "img", a.get("src", "")))
@@ -687,6 +689,9 @@ class Scanner:
                            "Alt like 'image' or 'IMG_1234.jpg' tells a screen reader user nothing.",
                            "Write a real description.", L(img["line"]))
 
+        # W performance: image weight, format, dimensions, lazy loading
+        self.check_image_performance(path, pp)
+
         # A6 form controls
         for c in pp.controls:
             a = c["attrs"]
@@ -867,6 +872,46 @@ class Scanner:
             break
 
         self.check_secrets(src, path, None, html=True)
+
+    # --- performance ----------------------------------------------------------
+    def resolve_local(self, page, url):
+        u = url.strip()
+        if not u or TEMPLATE_RE.search(u) or re.match(r"^(?:[a-z][a-z0-9+.-]*:|//)", u, re.I):
+            return None
+        u = unquote(u.split("#")[0].split("?")[0])
+        full = os.path.join(self.base, u.lstrip("/")) if u.startswith("/") else os.path.join(os.path.dirname(page), u)
+        full = os.path.normpath(full)
+        return full if os.path.isfile(full) else None
+
+    def check_image_performance(self, path, pp):
+        for i, img in enumerate(pp.imgs):
+            local = self.resolve_local(path, img["src"])
+            where = self.loc(path, img["line"])
+            if local:
+                size = os.path.getsize(local)
+                rel_img = self.rel(local)
+                if size > 1024 * 1024:
+                    self.f.add("W1", "High", "Very large image (over 1 MB)",
+                               "Big images slow the page, cost mobile visitors data, and hurt search rankings.",
+                               "Run scripts/optimize_images.py to resize and convert to WebP.",
+                               "%s  %s (%d KB)" % (where, rel_img, size // 1024))
+                elif size > 300 * 1024:
+                    self.f.add("W1", "Medium", "Large image (over 300 KB)",
+                               "Slows page load, especially on phones.",
+                               "Run scripts/optimize_images.py to resize and convert to WebP.",
+                               "%s  %s (%d KB)" % (where, rel_img, size // 1024))
+                if local.lower().endswith((".jpg", ".jpeg", ".png")) and size > 20 * 1024:
+                    self.f.add("W2", "Low", "Image could be WebP",
+                               "WebP files are usually 25 to 35% smaller than JPG or PNG at the same quality.",
+                               "Run scripts/optimize_images.py --update-html.", "%s  %s" % (where, rel_img))
+            if img["src"] and not (img["width"] and img["height"]):
+                self.f.add("W3", "Low", "Image has no width and height",
+                           "The page jumps around as images load (layout shift), which annoys visitors and hurts Core Web Vitals.",
+                           "Add width and height attributes with the image's real size.", where)
+            if i >= 2 and not img["loading"]:
+                self.f.add("W4", "Low", "Image below the fold isn't lazy-loaded",
+                           "The browser downloads every image up front, even ones nobody scrolls to.",
+                           'Add loading="lazy" to images below the first screen. Never on the hero image.', where)
 
     # --- helpers --------------------------------------------------------------
     def check_local_link(self, path, href, line):

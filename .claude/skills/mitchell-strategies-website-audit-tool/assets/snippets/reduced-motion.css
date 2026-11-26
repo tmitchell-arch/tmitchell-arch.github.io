@@ -1,0 +1,25 @@
+/* Respect visitors who turn on "Reduce motion" in their device settings (WCAG 2.3.3). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Stop parallax */
+  .parallax, [data-parallax] { background-attachment: scroll !important; transform: none !important; }
+}
+
+/*
+  CSS can't pause a video. Add this script once to pause autoplaying videos for reduced-motion users:
+
+  <script>
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.querySelectorAll('video[autoplay]').forEach(function (v) {
+        v.pause(); v.removeAttribute('autoplay'); v.setAttribute('controls', '');
+      });
+    }
+  </script>
+*/
