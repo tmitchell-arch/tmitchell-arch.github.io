@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Seat Plan | Free Enrollment Training for Schools | Mitchell Strategies</title>
+<meta name="description" content="Four short lessons for school leaders who need more families to enroll. Content, social, lead ads, and the follow-up system that turns interest into seats.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Seat Plan: Free Enrollment Training for Schools">
+<meta property="og:description" content="Four short lessons. One homework step each. Built for principals, heads of school, and district leaders.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+:root{--navy:#1c2a3e;--navy2:#243f62;--blue:#2eb2ff;--blue-ink:#087fbd;--ink:#172033;--muted:#5f6c7e;--bg:#f7f9fc;--card:#fff;--line:#e3e9f0;--soft:#eaf7ff;--warn:#fff4d6;--warn-ink:#7a5a00}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,Arial,Helvetica,sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+a{color:inherit}
+.wrap{width:min(1160px,calc(100% - 40px));margin-inline:auto}
+h1,h2,h3{letter-spacing:-.035em;line-height:1.05;text-wrap:balance;margin:0}
+p{margin:0}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line)}
+.navin{height:70px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font-weight:800;font-size:18px;text-decoration:none}.brand span{color:var(--blue)}
+.navcta{background:var(--navy);color:#fff;text-decoration:none;font-weight:800;font-size:14px;padding:11px 16px;border-radius:10px}
+
+/* hero */
+.hero{background:linear-gradient(160deg,var(--navy),var(--navy2));color:#fff;padding:72px 0 80px}
+.herogrid{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:start}
+.eyebrow{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--blue);margin-bottom:18px}
+.hero h1{font-size:clamp(40px,6vw,68px);margin-bottom:20px}
+.hero h1 em{font-style:normal;color:var(--blue)}
+.hero .sub{font-size:19px;color:#cfdae6;max-width:560px;margin-bottom:28px}
+.syllabus{list-style:none;padding:0;margin:0;display:grid;gap:10px;max-width:560px}
+.syllabus li{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;color:#e3ebf3;font-size:15.5px}
+.syllabus b{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:rgba(46,178,255,.16);color:var(--blue);font-size:14px}
+.trustline{margin-top:28px;font-size:13px;color:#9fb1c5}
+
+/* form card */
+.formcard{background:#fff;color:var(--ink);border-radius:20px;padding:28px;box-shadow:0 30px 60px rgba(5,15,30,.35)}
+.formcard h2{font-size:24px;margin-bottom:6px}
+.formcard .hint{color:var(--muted);font-size:14px;margin-bottom:18px}
+.field{display:grid;gap:6px;margin-bottom:12px}
+.field label{font-size:13px;font-weight:700}
+.field input,.field select,.field textarea{font:inherit;font-size:15px;padding:12px 13px;border:1px solid #cfd8e3;border-radius:10px;background:#fff;color:var(--ink);width:100%}
+.field input:focus,.field select:focus,.field textarea:focus{outline:3px solid rgba(46,178,255,.35);border-color:var(--blue)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;color:var(--muted);margin:6px 0 16px}
+.consent input{margin-top:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:15px;border-radius:12px;padding:15px 20px;text-decoration:none}
+.btn-primary{background:var(--blue);color:#06263a;width:100%}
+.btn-primary:hover{filter:brightness(1.05)}
+.btn-dark{background:var(--navy);color:#fff}
+.btn:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.formmsg{font-size:13px;margin-top:10px;color:var(--muted)}
+.formmsg.err{color:#b42318}
+
+/* proof strip */
+.proof{background:#fff;border-bottom:1px solid var(--line)}
+.proofin{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+.proofitem{padding:26px 22px;border-right:1px solid var(--line)}
+.proofitem:last-child{border-right:0}
+.proofitem b{display:block;font-size:26px;letter-spacing:-.03em;color:var(--navy)}
+.proofitem span{font-size:14px;color:var(--muted)}
+.todo{background:var(--warn);color:var(--warn-ink);border-radius:6px;padding:1px 6px;font-size:12px;font-weight:700}
+
+/* lessons */
+.section{padding:80px 0}
+.head{max-width:720px;margin-bottom:36px}
+.head h2{font-size:clamp(32px,4vw,46px);margin-bottom:12px;color:var(--navy)}
+.head p{color:var(--muted);font-size:18px}
+.progress{display:flex;align-items:center;gap:14px;margin-bottom:26px;font-size:14px;font-weight:700;color:var(--muted)}
+.progress .track{flex:1;max-width:320px;height:8px;background:var(--line);border-radius:6px;overflow:hidden}
+.progress .fill{height:100%;width:0;background:var(--blue);transition:width .3s}
+.lessons{display:grid;gap:22px}
+.lesson{background:var(--card);border:1px solid var(--line);border-radius:20px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:start;overflow:hidden}
+.video{position:relative;background:#0e1826;aspect-ratio:16/9;max-width:100%}
+.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.video .ph{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#9fb1c5;font-size:14px;padding:20px}
+.video .ph .play{width:64px;height:64px;border-radius:50%;background:rgba(46,178,255,.18);display:grid;place-items:center;margin:0 auto 10px}
+.video .ph .play::after{content:"";border-left:18px solid var(--blue);border-top:11px solid transparent;border-bottom:11px solid transparent;margin-left:5px}
+.lock{position:absolute;inset:0;background:rgba(14,24,38,.82);backdrop-filter:blur(6px);display:grid;place-items:center;text-align:center;color:#fff;padding:20px}
+.lock p{font-size:14px;color:#cfdae6;margin:6px 0 14px}
+.lock a{background:var(--blue);color:#06263a;text-decoration:none;font-weight:800;font-size:14px;padding:10px 14px;border-radius:10px}
+.unlocked .lock{display:none}
+.lbody{padding:28px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.lmeta{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--blue-ink)}
+.lbody h3{font-size:26px;color:var(--navy)}
+.lbody > p{color:var(--muted)}
+.points{margin:0;padding-left:18px;color:var(--ink);font-size:15px;display:grid;gap:6px}
+.homework{background:var(--soft);border-radius:12px;padding:14px 16px;font-size:14.5px}
+.homework b{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--blue-ink);margin-bottom:4px}
+.lfoot{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:auto}
+.done{display:inline-flex;gap:8px;align-items:center;font-size:14px;font-weight:700;color:var(--muted);cursor:pointer}
+.done input{width:18px;height:18px;accent-color:var(--blue)}
+.ask{background:none;border:1px solid var(--line);color:var(--navy);font:inherit;font-weight:700;font-size:14px;padding:10px 14px;border-radius:10px;cursor:pointer;text-decoration:none}
+.ask:hover{border-color:var(--blue)}
+
+/* book */
+.book{background:var(--navy);color:#fff}
+.bookgrid{display:grid;grid-template-columns:.9fr 1.1fr;gap:48px;align-items:start}
+.book h2{font-size:clamp(32px,4vw,46px);margin-bottom:14px}
+.book .lead{color:#cfdae6;font-size:18px;margin-bottom:22px}
+.book ul{margin:0;padding-left:20px;color:#dfe8f1;display:grid;gap:8px}
+.quote{margin-top:28px;border-left:3px solid var(--blue);padding-left:16px;color:#dfe8f1}
+.quote cite{display:block;font-style:normal;font-size:13px;color:#9fb1c5;margin-top:8px}
+
+/* faq */
+.faq{max-width:820px}
+details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 20px;margin-bottom:10px}
+summary{cursor:pointer;list-style:none;padding:18px 0;font-weight:700;font-size:17px;display:flex;justify-content:space-between;gap:16px;color:var(--navy)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--blue);font-size:22px;line-height:1}
+details[open] summary::after{content:"\2212"}
+details p{padding:0 0 18px;color:var(--muted)}
+
+footer{padding:28px 0 40px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+.footin{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+@media (max-width:920px){
+  .herogrid,.bookgrid,.lesson{grid-template-columns:minmax(0,1fr)}
+  .proofin{grid-template-columns:1fr}
+  .proofitem{border-right:0;border-bottom:1px solid var(--line)}
+  .proofitem:last-child{border-bottom:0}
+}
+@media (max-width:520px){.row2{grid-template-columns:1fr}.hero{padding:48px 0 56px}.section{padding:56px 0}.formcard{padding:22px}.lbody{padding:22px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.progress .fill{transition:none}}
+</style>
+</head>
+<body>
+
+<nav class="nav"><div class="wrap navin">
+  <a class="brand" href="#top">Mitchell <span>Strategies</span></a>
+  <a class="navcta" href="#book">Book a seat review</a>
+</div></nav>
+
+<header class="hero" id="top"><div class="wrap herogrid">
+  <div>
+    <span class="eyebrow">Free training for school leaders</span>
+    <h1>Fill more seats <em>this enrollment season.</em></h1>
+    <p class="sub">Four short videos. Each one ends with one thing to do this week. Made for principals, heads of school, and district leaders who don't have a marketing team.</p>
+    <ul class="syllabus">
+      <li><b>1</b><span><strong>Know your number.</strong> How many seats, which grades, and which families.</span></li>
+      <li><b>2</b><span><strong>Show the people.</strong> The content that makes a parent trust a school they've never visited.</span></li>
+      <li><b>3</b><span><strong>Go where parents scroll.</strong> Organic posts plus lead ads that bring you names and phone numbers.</span></li>
+      <li><b>4</b><span><strong>Follow up fast.</strong> The call, the tour, and the enrollment page that turn a lead into a student.</span></li>
+    </ul>
+    <p class="trustline">About 20 minutes total. Captions and transcripts included.</p>
+  </div>
+
+  <form class="formcard" id="gate" novalidate>
+    <h2>Get instant access</h2>
+    <p class="hint">Fill this out and the videos unlock on this page right away.</p>
+    <div class="field"><label for="g-name">Full name</label><input id="g-name" name="name" autocomplete="name" required></div>
+    <div class="field"><label for="g-school">School or district</label><input id="g-school" name="school" autocomplete="organization" required></div>
+    <div class="row2">
+      <div class="field"><label for="g-role">Your role</label>
+        <select id="g-role" name="role" required>
+          <option value="">Choose one</option>
+          <option>Superintendent or district leader</option>
+          <option>Principal or head of school</option>
+          <option>Enrollment or admissions</option>
+          <option>Communications</option>
+          <option>Board member</option>
+          <option>Other</option>
+        </select></div>
+      <div class="field"><label for="g-type">School type</label>
+        <select id="g-type" name="school_type" required>
+          <option value="">Choose one</option>
+          <option>Public district</option>
+          <option>Charter</option>
+          <option>Private or independent</option>
+          <option>Faith-based</option>
+        </select></div>
+    </div>
+    <div class="field"><label for="g-email">Work email</label><input id="g-email" name="email" type="email" autocomplete="email" required></div>
+    <label class="consent"><input type="checkbox" id="g-consent" name="consent" required> Send me the lessons and occasional enrollment tips from Mitchell Strategies. Unsubscribe anytime.</label>
+    <button class="btn btn-primary" type="submit">Unlock the 4 videos</button>
+    <p class="formmsg" id="gate-msg" role="status"></p>
+  </form>
+</div></header>
+
+<section class="proof" aria-label="Results"><div class="wrap proofin">
+  <div class="proofitem"><b><span class="todo">ADD</span> new enrollments</b><span>Result from a real school campaign, with the school's name</span></div>
+  <div class="proofitem"><b><span class="todo">ADD</span> cost per lead</b><span>From your best-performing lead ad</span></div>
+  <div class="proofitem"><b><span class="todo">ADD</span> schools served</b><span>Or a short row of client logos</span></div>
+</div></section>
+
+<main>
+<section class="section" id="lessons"><div class="wrap">
+  <div class="head">
+    <h2>The lessons</h2>
+    <p>Watch them in order. Check each one off when you've done the homework. Your progress stays saved on this device.</p>
+  </div>
+  <div class="progress"><span id="prog-label">0 of 4 done</span><div class="track"><div class="fill" id="prog-fill"></div></div></div>
+
+  <div class="lessons" id="lesson-list">
+
+    <article class="lesson" data-lesson="1">
+      <div class="video" data-video=""><div class="ph"><div><div class="play"></div>Lesson 1 video goes here</div></div>
+        <div class="lock"><div><strong>Locked</strong><p>Sign up above to watch.</p><a href="#gate">Unlock the lessons</a></div></div></div>
+      <div class="lbody">
+        <span class="lmeta">Lesson 1 · About 4 min</span>
+        <h3>Know your number</h3>
+        <p>Most schools say they want "more students." That's not a goal you can plan around. Start with the seats you actually need to fill.</p>
+        <ul class="points">
+          <li>Count open seats by grade. The gaps are rarely spread evenly.</li>
+          <li>Find out where your current families live and why they picked you.</li>
+          <li>Work out what one new student is worth in funding or tuition. That number sets your budget.</li>
+        </ul>
+        <div class="homework"><b>This week</b>Write down three numbers: open seats, the grade with the biggest gap, and the revenue one student brings in.</div>
+        <div class="lfoot">
+          <label class="done"><input type="checkbox" class="done-box"> Done</label>
+          <a class="ask" href="#book" data-topic="Finding our enrollment number">Help me find my number</a>
+        </div>
+      </div>
+    </article>
+
+    <article class="lesson" data-lesson="2">
+      <div class="video" data-video=""><div class="ph"><div><div class="play"></div>Lesson 2 video goes here</div></div>
+        <div class="lock"><div><strong>Locked</strong><p>Sign up above to watch.</p><a href="#gate">Unlock the lessons</a></div></div></div>
+      <div class="lbody">
+        <span class="lmeta">Lesson 2 · About 5 min</span>
+        <h3>Show the people</h3>
+        <p>Parents don't pick a building. They pick the teacher their kid will spend the year with. Your content should show those people.</p>
+        <ul class="points">
+          <li>Film teachers, aides, coaches, and front office staff. Name them on screen.</li>
+          <li>Use phone video for everyday moments. Save the polished shoots for tours and program pages.</li>
+          <li>Let current parents say why they chose you. One honest parent beats ten brochure lines.</li>
+        </ul>
+        <div class="homework"><b>This week</b>Film three 30-second phone clips. One teacher, one parent, one moment from a normal school day.</div>
+        <div class="lfoot">
+          <label class="done"><input type="checkbox" class="done-box"> Done</label>
+          <a class="ask" href="#book" data-topic="Content and video">Help me make this content</a>
+        </div>
+      </div>
+    </article>
+
+    <article class="lesson" data-lesson="3">
+      <div class="video" data-video=""><div class="ph"><div><div class="play"></div>Lesson 3 video goes here</div></div>
+        <div class="lock"><div><strong>Locked</strong><p>Sign up above to watch.</p><a href="#gate">Unlock the lessons</a></div></div></div>
+      <div class="lbody">
+        <span class="lmeta">Lesson 3 · About 6 min</span>
+        <h3>Go where parents scroll</h3>
+        <p>Posting builds trust with families who already follow you. Lead ads reach the ones who don't, and bring back a name and phone number.</p>
+        <ul class="points">
+          <li>Post short vertical video straight to Facebook and Instagram. Don't share YouTube links.</li>
+          <li>Run lead ads aimed at parents with school-age kids near your campus. Keep the form to three or four fields.</li>
+          <li>Run one ad per open grade or program, so each ad matches what that family is looking for.</li>
+        </ul>
+        <div class="homework"><b>This week</b>Pick your best clip from lesson 2 and turn it into a lead ad. Point it at the grade with your biggest gap.</div>
+        <div class="lfoot">
+          <label class="done"><input type="checkbox" class="done-box"> Done</label>
+          <a class="ask" href="#book" data-topic="Social and lead ads">Run my lead ads</a>
+        </div>
+      </div>
+    </article>
+
+    <article class="lesson" data-lesson="4">
+      <div class="video" data-video=""><div class="ph"><div><div class="play"></div>Lesson 4 video goes here</div></div>
+        <div class="lock"><div><strong>Locked</strong><p>Sign up above to watch.</p><a href="#gate">Unlock the lessons</a></div></div></div>
+      <div class="lbody">
+        <span class="lmeta">Lesson 4 · About 5 min</span>
+        <h3>Follow up fast</h3>
+        <p>This is where most schools lose families. A lead that waits three days goes cold. A lead that gets a call that afternoon books a tour.</p>
+        <ul class="points">
+          <li>Call within one school day. Text if they don't pick up. Then email the details.</li>
+          <li>The goal of the call is a tour date, not a sales pitch.</li>
+          <li>Send them to one enrollment page with a short video, the steps to apply, and a real contact name.</li>
+        </ul>
+        <div class="homework"><b>This week</b>Name the person who calls new leads, and write a three-line script that ends with "When can you come see us?"</div>
+        <div class="lfoot">
+          <label class="done"><input type="checkbox" class="done-box"> Done</label>
+          <a class="ask" href="#book" data-topic="Follow-up and enrollment page">Build my enrollment page</a>
+        </div>
+      </div>
+    </article>
+
+  </div>
+</div></section>
+
+<section class="section book" id="book"><div class="wrap bookgrid">
+  <div>
+    <h2>Want help putting it in place?</h2>
+    <p class="lead">Book a free 20-minute seat review. We'll look at your numbers, your content, and your follow-up, and tell you the one thing to fix first.</p>
+    <ul>
+      <li>No pitch deck. We work on your school, not ours.</li>
+      <li>You leave with a short written plan, whether you hire us or not.</li>
+      <li>We work with district, charter, private, and faith-based schools.</li>
+    </ul>
+    <blockquote class="quote"><span class="todo">ADD</span> A one- or two-line quote from a school leader you've worked with.
+      <cite><span class="todo">ADD</span> Name, title, school</cite></blockquote>
+  </div>
+  <form class="formcard" id="bookform" novalidate>
+    <h2>Book your seat review</h2>
+    <p class="hint">We'll reply within one business day with times.</p>
+    <div class="row2">
+      <div class="field"><label for="b-name">Name</label><input id="b-name" name="name" autocomplete="name" required></div>
+      <div class="field"><label for="b-school">School or district</label><input id="b-school" name="school" autocomplete="organization" required></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="b-email">Email</label><input id="b-email" name="email" type="email" autocomplete="email" required></div>
+      <div class="field"><label for="b-phone">Phone</label><input id="b-phone" name="phone" type="tel" autocomplete="tel"></div>
+    </div>
+    <div class="field"><label for="b-topic">What do you want help with?</label>
+      <select id="b-topic" name="topic">
+        <option>Not sure yet</option>
+        <option>Finding our enrollment number</option>
+        <option>Content and video</option>
+        <option>Social and lead ads</option>
+        <option>Follow-up and enrollment page</option>
+      </select></div>
+    <div class="field"><label for="b-seats">Roughly how many open seats?</label><input id="b-seats" name="seats" inputmode="numeric" placeholder="e.g. 40"></div>
+    <button class="btn btn-primary" type="submit">Request my review</button>
+    <p class="formmsg" id="book-msg" role="status"></p>
+  </form>
+</div></section>
+
+<section class="section" id="faq"><div class="wrap faq">
+  <div class="head"><h2>Questions school leaders ask</h2></div>
+  <details><summary>We don't have a marketing person. Can we still do this?</summary><p>Yes. The lessons are built for a principal or office manager with a phone and an hour a week. If you want it off your plate completely, we can run it for you.</p></details>
+  <details><summary>How much should we spend on ads?</summary><p>Start with what one new student is worth (lesson 1). Most schools can test with a small monthly budget for six to eight weeks and see their cost per lead before spending more.</p></details>
+  <details><summary>How long until we see new enrollments?</summary><p>Leads can start coming in within the first week of ads. Enrollments follow your tour and application cycle, so plan on a full season. Starting earlier is better.</p></details>
+  <details><summary>Isn't our website the most important piece?</summary><p>It matters, but most families find you on social first. The website's job is to confirm their choice and make applying easy. That's why it comes last in the lessons.</p></details>
+  <details><summary>We're a public district. Is advertising for students allowed?</summary><p>In most states, yes, especially with school choice and open enrollment. Check your district's policy and any state rules on public funds before you spend. We can help you frame it as family information, which is what it is.</p></details>
+  <details><summary>Who's on the other end of the seat review?</summary><p>Thomas Mitchell, founder of Mitchell Strategies. You talk to the person doing the work.</p></details>
+  <details><summary>What does it cost to work with you?</summary><p>It depends on what you need. Some schools want a one-time campaign. Others want ongoing content and ads. We'll give you a clear number after the seat review.</p></details>
+</div></section>
+</main>
+
+<footer><div class="wrap footin">
+  <span>© 2026 Mitchell Strategies</span>
+  <a href="#top">Back to top</a>
+</div></footer>
+
+<script>
+/* ===== Setup =====
+   1. FORM_ENDPOINT: paste a form handler URL (Formspree, Zapier/Make webhook, Klaviyo, etc).
+      Both forms POST JSON there. Left blank, forms still work on the page but send nothing.
+   2. VIDEOS: paste each lesson's YouTube ID once recorded. Blank shows a placeholder.
+*/
+const FORM_ENDPOINT = "";
+const VIDEOS = { 1: "", 2: "", 3: "", 4: "" };
+
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem("seatplan:" + k)); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem("seatplan:" + k, JSON.stringify(v)); } catch(e){} }
+};
+
+function send(form, payload){
+  if (!FORM_ENDPOINT) return Promise.resolve();
+  return fetch(FORM_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Accept": "application/json" },
+    body: JSON.stringify(Object.assign({ form, page: location.href }, payload))
+  }).then(r => { if (!r.ok) throw new Error(r.status); });
+}
+
+function collect(form){
+  const data = {};
+  new FormData(form).forEach((v,k) => { data[k] = typeof v === "string" ? v.trim() : v; });
+  return data;
+}
+
+function validate(form, msgEl){
+  const bad = [...form.querySelectorAll("[required]")].find(el =>
+    el.type === "checkbox" ? !el.checked : !el.value.trim() || (el.type === "email" && !el.checkValidity()));
+  if (bad){
+    msgEl.textContent = bad.type === "checkbox" ? "Check the box so we can send you the lessons."
+      : bad.type === "email" ? "Enter a valid email address." : "Fill in every field to continue.";
+    msgEl.className = "formmsg err"; bad.focus(); return false;
+  }
+  return true;
+}
+
+function renderVideos(){
+  document.querySelectorAll(".lesson").forEach(card => {
+    const id = VIDEOS[card.dataset.lesson];
+    const box = card.querySelector(".video");
+    if (id && !box.querySelector("iframe")){
+      const f = document.createElement("iframe");
+      f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?rel=0&cc_load_policy=1";
+      f.title = card.querySelector("h3").textContent;
+      f.allow = "accelerometer; encrypted-media; gyroscope; picture-in-picture";
+      f.allowFullscreen = true;
+      box.querySelector(".ph").replaceWith(f);
+    }
+  });
+}
+
+function unlock(){
+  document.getElementById("lesson-list").classList.add("unlocked");
+  renderVideos();
+}
+
+function updateProgress(){
+  const done = store.get("done") || {};
+  const boxes = document.querySelectorAll(".done-box");
+  let n = 0;
+  boxes.forEach(b => { const id = b.closest(".lesson").dataset.lesson; b.checked = !!done[id]; if (done[id]) n++; });
+  document.getElementById("prog-label").textContent = n + " of " + boxes.length + " done";
+  document.getElementById("prog-fill").style.width = (n / boxes.length * 100) + "%";
+}
+
+// gate
+const gate = document.getElementById("gate"), gateMsg = document.getElementById("gate-msg");
+gate.addEventListener("submit", e => {
+  e.preventDefault();
+  if (!validate(gate, gateMsg)) return;
+  const btn = gate.querySelector("button"); btn.disabled = true; btn.textContent = "Unlocking…";
+  send("seat-plan-signup", collect(gate)).catch(() => {}).finally(() => {
+    store.set("unlocked", true); unlock();
+    gateMsg.className = "formmsg"; gateMsg.textContent = "You're in. The lessons are unlocked below.";
+    btn.textContent = "Unlocked";
+    const pre = document.getElementById("b-name"); if (!pre.value) pre.value = gate.elements.name.value;
+    document.getElementById("b-school").value ||= gate.elements.school.value;
+    document.getElementById("b-email").value ||= gate.elements.email.value;
+    document.getElementById("lessons").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
+});
+
+// lesson checkboxes
+document.querySelectorAll(".done-box").forEach(b => b.addEventListener("change", () => {
+  const done = store.get("done") || {};
+  done[b.closest(".lesson").dataset.lesson] = b.checked;
+  store.set("done", done); updateProgress();
+}));
+
+// lesson CTAs carry their topic into the booking form
+document.querySelectorAll(".ask[data-topic]").forEach(a => a.addEventListener("click", () => {
+  document.getElementById("b-topic").value = a.dataset.topic;
+}));
+
+// booking form
+const book = document.getElementById("bookform"), bookMsg = document.getElementById("book-msg");
+book.addEventListener("submit", e => {
+  e.preventDefault();
+  if (!validate(book, bookMsg)) return;
+  const btn = book.querySelector("button"); btn.disabled = true; btn.textContent = "Sending…";
+  send("seat-review-request", collect(book)).then(() => {
+    bookMsg.className = "formmsg"; bookMsg.textContent = "Got it. We'll email you times within one business day.";
+    btn.textContent = "Request sent";
+  }).catch(() => {
+    bookMsg.className = "formmsg err"; bookMsg.textContent = "That didn't send. Try again in a minute.";
+    btn.disabled = false; btn.textContent = "Request my review";
+  });
+});
+
+if (store.get("unlocked")) unlock();
+updateProgress();
+</script>
+</body>
+</html>
