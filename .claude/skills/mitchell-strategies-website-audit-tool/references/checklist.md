@@ -62,7 +62,8 @@ Why it matters: thousands of ADA website lawsuits are filed every year in the US
 | A16 | No overlay widgets | See tools.md. |
 | A17 | Color isn't the only signal | Links in body text are underlined or otherwise marked. Charts and status messages don't rely on color alone. |
 | A18 | Iframes have a `title` | |
-| A19 | Test with a screen reader | VoiceOver (Mac/iPhone) or NVDA (Windows) on the main flows: home, contact form, checkout or donation. |
+| A19 | Test by hand. A perfect automated score is not a pass. | Automated tools catch only some issues. Do a keyboard-only walkthrough of every page template and form (Tab, Shift+Tab, Enter, Space, Esc), then a screen reader pass. Log it in the fix log. |
+| A20 | Test with a screen reader | VoiceOver (Mac/iPhone) or NVDA (Windows) on the main flows: home, contact form, checkout or donation. |
 
 ## W. Performance and page weight (core)
 
@@ -82,9 +83,9 @@ Slow sites lose visitors and rank lower in search. Heavy pages also cost mobile 
 
 | ID | Check | Notes |
 |---|---|---|
-| C1 | No fake, invented, AI-written, or placeholder reviews or testimonials | The FTC's rule on fake reviews (effective October 2024) allows penalties over $50,000 per violation (verify). Applies to made-up reviews, reviews from insiders without disclosure, and buying reviews. Stock "John D." testimonials in a template count. |
+| C1 | No fake, invented, AI-written, anonymous, or placeholder reviews or testimonials | The FTC's rule on fake reviews (effective October 2024) allows penalties over $50,000 per violation (verify). Applies to made-up reviews, reviews from insiders without disclosure, and buying reviews. Stock "John D." testimonials in a template count. |
 | C2 | Real testimonials are documented | Keep written permission and the original source. If results aren't typical, say what typical results are. |
-| C3 | Endorsements disclosed | Paid, gifted, employee, or family endorsements must disclose the connection clearly. |
+| C3 | Endorsements disclosed | Reviews or endorsements from employees, family, friends, or anyone who got a payment, discount, or gift must disclose the connection clearly. |
 | C4 | No unsupported claims | "#1," "best," "guaranteed," "100%," "proven," "award-winning," and statistics all need proof on file before launch. Rewrite or cite the source. |
 | C5 | Health, financial, and earnings claims | The highest-risk claims. Avoid "cures," "treats," "guaranteed returns," and income promises unless the client has solid substantiation and legal review. |
 | C6 | Pricing is accurate and complete | Show all mandatory fees in the advertised price. California requires all-in pricing (SB 478), and the FTC's fee rule covers event tickets and short-term lodging (verify). "Free" means free, with no hidden conditions. |
@@ -122,7 +123,7 @@ Slow sites lose visitors and rank lower in search. Heavy pages also cost mobile 
 
 | ID | Check | Notes |
 |---|---|---|
-| F1 | Marketing consent is separate and unchecked by default | Never pre-check a newsletter or SMS box. Never make marketing consent required to submit a contact form. |
+| F1 | Marketing consent is separate and unchecked by default | Applies to every form that collects contact info: contact, newsletter, discount and coupon sign-ups, popups, downloads, and checkout. Never pre-check a newsletter or SMS box. Never make marketing consent required to submit a contact form. Don't add contact-form users to the email list unless they opted in. |
 | F2 | A privacy link sits next to each form | "We'll use this to respond to your message. See our [Privacy Policy]." |
 | F3 | SMS consent (TCPA) | If the site collects phone numbers for texts: clear written consent, program name, message frequency, "Msg & data rates may apply," "Reply STOP to opt out, HELP for help," a link to the terms and privacy policy, and a note that consent isn't required to buy. Register the number for 10DLC. TCPA suits run $500 to $1,500 per text. See `templates/form-consent-language.md`. |
 | F4 | Email marketing | CAN-SPAM: a working unsubscribe link and a physical address in every email. Canada (CASL) needs express consent. |

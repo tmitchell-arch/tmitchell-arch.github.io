@@ -17,10 +17,10 @@ These are the items from the popular vibe-coding prompt ("Hey Claude, I don't wa
 | Only collect necessary data | P3, P10 | Proposes shorter forms. Removes sensitive fields or moves them to a secure tool. |
 | Check analytics tracking | T1, T3, T4, T9 | Lists every tracker. Flags session replay, chat, and ad pixels. Sets analytics up conservatively. |
 | Check third-party embeds | T5, T6, T7, S4 | Video privacy mode, self-hosted fonts, click-to-load maps and social embeds, CDN integrity. |
-| Make the site accessible | A1 to A19 | Fixes the code against WCAG 2.2 AA. Adds an accessibility statement. Never uses an overlay. |
+| Make the site accessible | A1 to A20 | Fixes the code against WCAG 2.2 AA. Adds an accessibility statement. Never uses an overlay. |
 | Alt text | A3 | Writes real alt text for every image. |
 | Color contrast | A4 | Fixes failing colors while staying close to the brand. |
-| Keyboard-friendly forms | A5, A6 | Labels, focus styles, skip link, keyboard testing. |
+| Keyboard-friendly forms | A5, A6, A19 | Labels, focus styles, skip link, and a hands-on keyboard-only walkthrough. |
 | Clear button labels | A7 | Names every button and link. |
 | Remove fake reviews | C1, C2, C3 | Replaces placeholder or invented reviews. The client confirms real ones and keeps permission on file. |
 | Remove unsupported claims | C4, C5, C6 | Rewrites claims into true, specific statements. The client confirms or provides proof. |
@@ -29,6 +29,25 @@ These are the items from the popular vibe-coding prompt ("Hey Claude, I don't wa
 | Check applicable local laws | P4 to P8, X modules | Applies state, EU, Canada, and industry rules. Flags them for the lawyer with specific questions. |
 | Flag any other legal risks | All sections | The full checklist, plus the lawyer questions. |
 | "Make no mistakes" | Report | No audit is perfect. The tool re-scans after fixing, verifies findings, and is honest about what it can't confirm. |
+
+## The "Ask Your Lawyer" checklist
+
+Items from the lawyer checklist the reel's author sends out. All are covered.
+
+| Item | Where it's covered |
+|---|---|
+| Policy pages exist and are linked in the footer | P1, B6, T8, E1 |
+| Every tracking tool listed, to decide on a cookie banner | T1, T2 |
+| Consent on every form, including newsletter and discount sign-ups | F1, F2 |
+| Business name, address, email, phone on the site | B1 |
+| Alt text, contrast, keyboard-only forms, headings, named links and buttons, zoom, visible focus | A3 to A12 |
+| A perfect automated score isn't a pass. Test with a keyboard. | A19 |
+| No "Anonymous" or invented reviews | C1 (the scanner flags "Anonymous") |
+| Claims like "Rated #1" backed up or removed | C4 |
+| Know where every photo came from | I1 |
+| Client and partner logos only with permission | I4, C7 |
+| Lawyer questions on privacy, forms and email, accessibility, reviews, claims, images and AI content, pricing, and other risks | `lawyer-questions.md` |
+| Fix first, book the lawyer before launch, re-check after every big change | Lawyer question tips, re-audit triggers |
 
 ## Added beyond the prompt
 

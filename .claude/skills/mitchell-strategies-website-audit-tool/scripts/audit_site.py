@@ -183,6 +183,7 @@ PLACEHOLDER_RE = re.compile(
     r"\b(?:123|1234) (?:main|any) st", re.I)
 
 REVIEW_CLASS_RE = re.compile(r"testimonial|review|quote-card|rating", re.I)
+ANON_REVIEW_RE = re.compile(r"[-–—~]\s*anonymous\b|\banonymous (?:client|customer|member|parent|patient|donor|reviewer)\b|^\s*anonymous\s*$", re.I)
 STARS_RE = re.compile(r"★★★★★|⭐⭐⭐⭐⭐|\b5[- ]stars?\b|\b4\.\d\s*(?:/\s*5|stars?)\b", re.I)
 
 SENSITIVE_FIELD_RE = re.compile(
@@ -846,6 +847,12 @@ class Scanner:
                 self.f.add("B3", "High", "Placeholder or dummy content",
                            "Lorem ipsum, fake names, or sample contact info look careless, and fake names in testimonials can count as fake reviews.",
                            "Replace with real content.", "%s  \"%s\"" % (L(line), snippet(t, m)))
+            m = ANON_REVIEW_RE.search(t)
+            if m:
+                self.f.add("C1", "High", "Review or testimonial signed \"Anonymous\"",
+                           "Anonymous reviews can't be verified and look invented. The FTC's fake reviews rule bans made-up testimonials.",
+                           "Replace with a real, named testimonial used with permission (first name and last initial is fine), or remove it.",
+                           "%s  \"%s\"" % (L(line), snippet(t, m)), owner="Client")
             m = STARS_RE.search(t)
             if m:
                 self.f.add("C1", "Medium", "Star rating or review score shown",

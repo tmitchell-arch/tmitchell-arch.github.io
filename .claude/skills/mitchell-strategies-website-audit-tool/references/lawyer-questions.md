@@ -7,9 +7,11 @@ How it works: each question starts with its triggers in brackets. A question is 
 Triggers come from the scan (tools found, forms, findings) and from options passed to the report builder (`--sms`, `--subscriptions`, `--kids`, `--accounts`, `--user-content`, `--eu`, `--canada`, `--email-marketing`).
 
 Tips for the meeting:
+- Fix what the audit finds first, so you're paying the lawyer for judgment calls, not for things AI could catch.
+- Book the review before launch, not after.
 - Send the drafted policies and the audit report ahead of time.
 - Ask for a flat fee for the review if possible.
-- Write down the answers. Update the policies and the audit record to match.
+- Get the answers in writing. Update the policies and the audit record to match.
 
 ---
 
@@ -23,6 +25,7 @@ Tips for the meeting:
 ## Privacy policy
 
 - [always] Does the drafted privacy policy accurately describe what the site collects, why, who it's shared with, and how long it's kept? What's missing?
+- [sells, always] Does the drafted privacy policy and terms match how we actually sell, including what's in our client contracts?
 - [always] Does the policy give people the rights the applicable laws require (access, delete, correct, opt out), with a workable way to make a request?
 - [forms] Our forms send submissions to the tools listed in the report. Do we need data processing agreements with those vendors?
 - [sensitive-data] The site collects or could receive sensitive information (health, financial, student, or ID numbers). What safeguards, notices, or consents are legally required, and should we stop collecting it on the website?
@@ -38,6 +41,7 @@ Tips for the meeting:
 
 ## Accessibility
 
+- [always] Which accessibility standard should we commit to (we recommend WCAG 2.2 AA), and should we put that commitment in writing?
 - [always] We aim for WCAG 2.2 AA and published an accessibility statement. Is the statement's wording appropriate, and does it help our position if we receive a demand letter?
 - [always] If we get an ADA demand letter, what should we do first, and who should handle it?
 - [industry:public-school, industry:government] Does the DOJ's ADA Title II web rule apply to us, which deadline applies, and does it cover our PDFs, videos, and third-party tools?
@@ -53,13 +57,17 @@ Tips for the meeting:
 
 - [sells] Is the refund policy clear and legally sufficient in every state we sell to? Does any state require specific refund wording or posting?
 - [sells] Do we need separate terms of sale, and what should they cover (shipping, warranties, disputes, limits of liability)?
-- [sells] Are our prices and fees shown in a way that meets all-in pricing rules like California's?
+- [sells] Are our prices, fees, and billing terms shown clearly enough and close enough to the price, including all-in pricing rules like California's?
+- [sells] Do our discounts, sales, and free trials follow the rules where we sell (reference prices, trial-to-paid conversion, disclosures)?
 - [subscriptions] Do our auto-renewal terms, consent checkbox, confirmation email, and cancellation process meet state automatic renewal laws?
 - [donations] Does our donation page need state charitable solicitation disclosures? Is our tax-deductibility wording accurate?
 
 ## Forms, email, and text messages
 
-- [forms] Is the consent wording on our forms enough? Should any consent be separate or more explicit?
+- [forms] Is the consent wording on our forms enough for how we actually use the data? Should any consent be separate or more explicit?
+- [forms] Can we add people who use the contact form to our email list, or do they need to opt in separately?
+- [forms] What record do we need to keep that someone agreed (time, page, wording shown), and for how long?
+- [forms] Our newsletter, discount, and popup sign-ups collect emails. Is the consent on each one enough?
 - [sms] We collect phone numbers and may send texts. Does our SMS consent language meet the TCPA and carrier rules? What records of consent should we keep?
 - [email-marketing] Do our email signup and newsletters meet CAN-SPAM, and CASL if we have Canadian subscribers?
 
@@ -72,8 +80,10 @@ Tips for the meeting:
 ## Claims, reviews, and content
 
 - [testimonials] Are our testimonials and reviews compliant with the FTC's rules on reviews and endorsements? What written permissions should we keep on file?
-- [claims] The report lists claims that need support. Can we keep any of these as written? What proof would we need on file?
+- [testimonials] Do we need to disclose reviews from employees, friends, family, or people who got a discount, gift, or payment?
+- [claims] The report lists claims that need support. Can we keep any of these as written? What counts as proof, and what should we keep on file?
 - [always] Do we have the rights to use every image, font, logo, and video on the site? Which licenses should we keep on file?
+- [always] Who owns the copy and images made with AI tools, and can we protect them? Does any AI tool's terms limit how we use what it made?
 - [always] Is our business name and logo clear of trademark conflicts? Should we register a trademark?
 - [always] Should client, partner, or award logos on the site have written permission?
 
@@ -93,3 +103,4 @@ Tips for the meeting:
 - [always] What should we keep on file to show we made a good-faith effort (this audit report, image licenses, testimonial permissions, consent records)? For how long?
 - [always] If we receive a privacy complaint, a demand letter, or a regulator inquiry about the website, who do we call, and what should we not do?
 - [always] How often should we have the policies reviewed again?
+- [always] Is there anything else on the site, or in how we run it, that puts us at risk?

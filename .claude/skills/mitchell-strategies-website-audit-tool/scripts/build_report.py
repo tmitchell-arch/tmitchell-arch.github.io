@@ -60,6 +60,7 @@ CANT_CHECK = [
     "Whether claims are true and reviews are real (the client confirms)",
     "Whether every image, font, and logo is licensed (the client confirms with the license log)",
     "Whether the privacy policy matches what the business actually does with data",
+    "A perfect automated score isn't a pass. Hands-on keyboard and screen reader testing is listed in the fix log if it was done.",
     "Scripts added later by tag managers, hosting platforms, or plugins",
     "Behavior behind logins or in third-party tools (payment, booking, donation pages)",
     "Legal conclusions. Items marked Lawyer need a qualified attorney.",
