@@ -93,6 +93,7 @@ THIRD_PARTY = [
     (r"fast\.fonts\.net", "Fonts.com", "fonts"),
     # Forms and scheduling
     (r"calendly\.com", "Calendly", "forms"),
+    (r"tidycal\.com|tidycal\.b-cdn\.net", "TidyCal", "forms"),
     (r"typeform\.com", "Typeform", "forms"),
     (r"jotform", "Jotform", "forms"),
     (r"docs\.google\.com/forms", "Google Forms", "forms"),
@@ -181,6 +182,13 @@ PLACEHOLDER_RE = re.compile(
     r"lorem ipsum|dolor sit amet|\bTODO\b|\bTBD\b|\[placeholder|\bplaceholder text\b|"
     r"\bjohn doe\b|\bjane doe\b|\bjohn smith\b|\bjane smith\b|example\.com|555-\d{4}|"
     r"\b(?:123|1234) (?:main|any) st", re.I)
+
+# Filler Latin that doesn't say "lorem ipsum" (common in Webflow and Relume templates).
+FILLER_WORDS = {"quisque", "tincidunt", "adipiscing", "pretium", "consequat", "ullamcorper", "scelerisque",
+                "aenean", "vulputate", "fermentum", "suspendisse", "sollicitudin", "viverra", "phasellus",
+                "pellentesque", "rhoncus", "imperdiet", "facilisi", "euismod", "porttitor", "malesuada",
+                "egestas", "faucibus", "condimentum", "elementum", "dignissim", "volutpat", "mauris", "nulla"}
+POLICY_PAGE_RE = re.compile(r"privacy|terms|cookie|refund|return|accessib|legal|disclaimer", re.I)
 
 REVIEW_CLASS_RE = re.compile(r"testimonial|review|quote-card|rating", re.I)
 ANON_REVIEW_RE = re.compile(r"[-–—~]\s*anonymous\b|\banonymous (?:client|customer|member|parent|patient|donor|reviewer)\b|^\s*anonymous\s*$", re.I)
@@ -847,6 +855,14 @@ class Scanner:
                 self.f.add("B3", "High", "Placeholder or dummy content",
                            "Lorem ipsum, fake names, or sample contact info look careless, and fake names in testimonials can count as fake reviews.",
                            "Replace with real content.", "%s  \"%s\"" % (L(line), snippet(t, m)))
+            words = set(re.findall(r"[a-z]+", t.lower()))
+            if not PLACEHOLDER_RE.search(t) and len(words & FILLER_WORDS) >= 4:
+                policy = bool(POLICY_PAGE_RE.search(os.path.basename(path)))
+                self.f.add("B3", "Critical" if policy else "High",
+                           "Latin filler text on a policy page" if policy else "Latin filler text (template placeholder)",
+                           "Template filler that never got replaced. On a policy page it means the site has no real policy, while looking like it does.",
+                           "Replace with real content. For policies, start from templates/ and have a lawyer review.",
+                           "%s  \"%s\"" % (L(line), re.sub(r"\s+", " ", t).strip()[:60]))
             m = ANON_REVIEW_RE.search(t)
             if m:
                 self.f.add("C1", "High", "Review or testimonial signed \"Anonymous\"",
