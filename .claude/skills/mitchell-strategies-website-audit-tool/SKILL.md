@@ -109,7 +109,7 @@ If you can't run code (Claude Design, an artifact, a pasted page), do the same c
 
 ### Step 3: Manual review
 
-Walk `references/checklist.md` for the chosen modules. Judge what a script can't: whether claims are true, whether reviews are real, whether the policy matches what the site does, whether images are licensed, keyboard flow, focus visibility, link text, and industry disclosures.
+Walk `references/checklist.md` for the chosen modules. A clean scan is not a pass: automated tools catch only some accessibility problems. Always do a hands-on keyboard-only walkthrough of every page template and form (A19), and log it. Judge what a script can't: whether claims are true, whether reviews are real, whether the policy matches what the site does, whether images are licensed, keyboard flow, focus visibility, link text, and industry disclosures.
 
 ### Step 4: Fix
 

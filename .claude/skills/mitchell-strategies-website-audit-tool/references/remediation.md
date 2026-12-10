@@ -58,7 +58,9 @@ After fixing, re-run `scripts/audit_site.py` to confirm the finding is gone.
 
 **A18 iframe titles.** Do: `title="Map to our office"`, `title="Video: 2025 Annual Meeting highlights"`.
 
-**A19 screen reader test.** Do, if you can drive a browser: run axe or pa11y on the main pages. Hand off: a real VoiceOver or NVDA pass on the home page, main form, and checkout or donation flow.
+**A19 hands-on keyboard test.** Do, if you can drive a browser (Playwright is often available): tab through every page template and form, confirm focus is always visible, every control works with the keyboard, and forms can be filled in and sent. Log what you tested. Hand off: if you can't drive a browser, ask the user or client to do a 5-minute keyboard-only pass and report back.
+
+**A20 screen reader test.** Do, if you can drive a browser: run axe or pa11y on the main pages. Hand off: a real VoiceOver or NVDA pass on the home page, main form, and checkout or donation flow.
 
 ## Performance (W)
 
@@ -151,7 +153,7 @@ Either way, test with consent declined and confirm the trackers don't load (brow
 
 ## Forms (F)
 
-**F1 pre-checked boxes.** Do: remove `checked` from consent and marketing checkboxes.
+**F1 consent on every form.** Do: remove `checked` from consent and marketing checkboxes. Add an unchecked opt-in to newsletter, discount, popup, and download forms that feed an email list. Hand off: the client confirms contact-form users aren't added to the email list without opting in.
 
 **F2 privacy note.** Do: add the note from `templates/form-consent-language.md` next to the submit button.
 
