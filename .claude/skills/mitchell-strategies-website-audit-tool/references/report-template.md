@@ -1,5 +1,7 @@
 # Report Template
 
+`scripts/build_report.py` produces this format automatically. Use this template when writing a report by hand (no code access), or to check what the script produced.
+
 Use this structure for every audit so clients get the same format every time. Keep the language plain. The client should understand every line without a glossary.
 
 Save it privately. Never publish it on the site.
@@ -99,11 +101,7 @@ Send the attorney:
 - This report
 
 Ask them:
-1. Which state, federal, and international privacy laws apply to this business?
-2. Does the privacy policy accurately cover [list the tools and data]?
-3. [Industry-specific questions, e.g., "Are our rate ads compliant with Reg Z/Reg DD?"]
-4. Are our testimonials, claims, and endorsements compliant?
-5. Do our terms limit liability as far as allowed?
+[Pick every question from references/lawyer-questions.md whose triggers match this site, grouped by section.]
 
 ## Recommended tools
 

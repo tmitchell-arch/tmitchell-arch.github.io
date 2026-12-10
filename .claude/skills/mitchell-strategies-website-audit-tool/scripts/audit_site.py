@@ -577,6 +577,7 @@ class Scanner:
         self.pages_with_privacy_link = set()
         self.contact = {"email": False, "phone": False, "address": False}
         self.form_count = 0
+        self.has_phone_field = False
 
     def rel(self, path):
         return os.path.relpath(path, self.base)
@@ -972,6 +973,8 @@ class Scanner:
                           c["attrs"].get("placeholder", "") + " " + c["type"]) for c in form["controls"]).lower()
         collects_personal = bool(re.search(r"email|tel|phone|name|address", names))
         has_phone = bool(re.search(r"\btel\b|phone|mobile|cell", names))
+        if has_phone:
+            self.has_phone_field = True
         has_privacy_link = any(re.search(r"privacy", (l["attrs"].get("href", "") + l["name"]), re.I) for l in form["links"])
 
         if form["action"].lower().startswith("http://"):
@@ -1285,6 +1288,15 @@ def write_reports(scanner, out_dir, max_locs):
         "industry": scanner.industry, "eu": scanner.eu, "sells": scanner.sells, "counts": counts,
         "third_party": {n: {"category": d["category"], "pages": sorted(d["pages"])} for n, d in scanner.third_party.items()},
         "findings": findings,
+        "facts": {
+            "pages": [scanner.rel(p) for p in scanner.pages],
+            "form_count": scanner.form_count,
+            "has_phone_field": scanner.has_phone_field,
+            "image_count": len(scanner.images),
+            "categories": sorted({d["category"] for d in scanner.third_party.values()}),
+            "policies_found": sorted(k for k, v in scanner.policy_hits.items() if v),
+            "contact_found": scanner.contact,
+        },
     }
     with open(os.path.join(out_dir, "scan-results.json"), "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2)
