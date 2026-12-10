@@ -1,0 +1,472 @@
+#!/usr/bin/env python3
+"""Pattern scanner for the 16 common app attacks. No dependencies.
+
+Usage:
+  python3 scan.py <project-root> [--url https://live.site] [--out report.json]
+
+It finds leads, not verdicts. Every finding needs a human (or Claude) to open
+the file and decide. Secrets are redacted in all output.
+"""
+import argparse
+import json
+import os
+import re
+import ssl
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+CHECKS = {
+    1: "Script in the username box (XSS)",
+    2: "/admin on the end of the URL",
+    3: "API key in the browser",
+    4: "Change the number in the URL (IDOR)",
+    5: "Edit the price to a penny",
+    6: "Login brute force (no rate limit)",
+    7: "/.env exposed",
+    8: "role=admin at signup (mass assignment)",
+    9: "Row level security off",
+    10: "Coupon race condition",
+    11: "Prompt injection",
+    12: "Malicious uploads",
+    13: "SSRF",
+    14: "Unsigned / unverified JWT",
+    15: "Lookalike usernames",
+    16: "Timing leaks",
+    0: "Extra",
+}
+
+SKIP_DIRS = {
+    "node_modules", ".git", ".venv", "venv", "env", "__pycache__", ".next/cache",
+    ".turbo", ".cache", "coverage", ".pytest_cache", ".mypy_cache", "vendor",
+    ".svelte-kit/output/server", "Pods", ".gradle", ".idea", ".claude",
+}
+CODE_EXT = {
+    ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro",
+    ".html", ".htm", ".py", ".rb", ".php", ".go", ".java", ".kt", ".cs", ".rs",
+    ".sql", ".json", ".yml", ".yaml", ".toml", ".env", ".rules", ".dart", ".swift",
+}
+CLIENT_HINTS = ("public/", "static/", "dist/", "build/", "out/", ".next/static/",
+                "www/", "assets/", "client/", "frontend/", "web/", "app/src/")
+MAX_BYTES = 3_000_000
+
+# ---------- secret patterns (check 3) ----------
+SECRETS = [
+    ("Stripe live secret key", r"\bsk_live_[0-9a-zA-Z]{16,}", "high"),
+    ("Stripe restricted key", r"\brk_live_[0-9a-zA-Z]{16,}", "high"),
+    ("Stripe test secret key", r"\bsk_test_[0-9a-zA-Z]{16,}", "medium"),
+    ("Anthropic API key", r"\bsk-ant-[0-9a-zA-Z_\-]{20,}", "high"),
+    ("OpenAI API key", r"\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_\-]{20,}", "high"),
+    ("Supabase secret key", r"\bsb_secret_[0-9a-zA-Z_\-]{10,}", "high"),
+    ("AWS access key ID", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", "high"),
+    ("GitHub token", r"\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[0-9A-Za-z_]{20,}", "high"),
+    ("Slack token", r"\bxox[baprs]-[0-9A-Za-z\-]{10,}", "high"),
+    ("Private key block", r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY", "high"),
+    ("SendGrid key", r"\bSG\.[0-9A-Za-z_\-]{20,}\.[0-9A-Za-z_\-]{20,}", "high"),
+    ("Twilio key", r"\bSK[0-9a-fA-F]{32}\b", "medium"),
+    ("Resend key", r"\bre_[0-9A-Za-z]{8,}_[0-9A-Za-z]{16,}", "high"),
+    ("Google API key (often public, check restrictions)", r"\bAIza[0-9A-Za-z_\-]{35}\b", "low"),
+]
+JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.(eyJ[A-Za-z0-9_\-]{10,})\.[A-Za-z0-9_\-]{10,}")
+PUBLIC_ENV_SECRET = re.compile(
+    r"\b(?:NEXT_PUBLIC|VITE|REACT_APP|EXPO_PUBLIC|PUBLIC|NUXT_PUBLIC|GATSBY)_[A-Z0-9_]*"
+    r"(?:SECRET|SERVICE_ROLE|PRIVATE|PASSWORD|STRIPE_SK|OPENAI|ANTHROPIC)[A-Z0-9_]*")
+
+# ---------- code patterns: (check, title, regex, severity, note) ----------
+P = [
+    (1, "Raw HTML sink", r"\.(?:innerHTML|outerHTML)\s*[+]?=(?!=)|insertAdjacentHTML\s*\(|document\.write\s*\(", "medium",
+     "If any user data reaches this, it's XSS. Use textContent or sanitize with DOMPurify."),
+    (1, "React raw HTML", r"dangerouslySetInnerHTML", "medium", "Make sure the HTML is sanitized (DOMPurify) or trusted."),
+    (1, "Template raw HTML", r"v-html\s*=|\{@html\s|\|\s*safe\b|\{\{\{[^}]+\}\}\}|\bmark_safe\s*\(|html_safe\b|<%-", "medium",
+     "Raw HTML output. Confirm the value can't come from a user."),
+    (1, "eval / new Function", r"(?<![\w.])eval\s*\(|new\s+Function\s*\(", "medium", "Avoid eval on anything user-controlled."),
+    (5, "Price/amount read from request", r"(?:req\.body|request\.json\(\)|body|params|searchParams|formData|request\.(?:form|data|json))[\w.\[\]'\"]*\b(?:price|amount|total|unit_amount|discount|cost)\b", "high",
+     "Server must look up the price itself. Never trust a price from the client."),
+    (5, "Stripe amount from variable", r"unit_amount\s*:\s*(?!\d)[\w.]+", "medium", "Confirm unit_amount comes from your DB/Stripe Price, not the client. Prefer price IDs."),
+    (8, "Whole request body saved", r"(?:create|update|insert|upsert|save|findOneAndUpdate|updateOne)\s*\(\s*\{?\s*(?:data\s*:\s*)?(?:req\.body|body|await\s+req\.json\(\)|request\.json|input|payload)\s*[,)}]", "high",
+     "Mass assignment. Whitelist fields with a schema; drop role/plan/credits."),
+    (8, "Request body spread into record", r"\.\.\.\s*(?:req\.body|body|data|input|payload|values)\b", "medium", "Check this isn't spreading user input into a DB write."),
+    (8, "Object.assign from request", r"Object\.assign\s*\([^,]+,\s*(?:req\.body|body)\b", "high", "Mass assignment."),
+    (8, "Role taken from request", r"\b(?:role|isAdmin|is_admin|plan|credits)\s*[:=]\s*(?:req\.body|body|data|input|params|formData)\b", "high",
+     "Role/plan/credits must never come from the client."),
+    (8, "user_metadata used for roles", r"user_metadata[\w.?\[\]'\"]*\b(?:role|admin|plan)\b", "high",
+     "Users can edit their own user_metadata. Use app_metadata or a roles table."),
+    (9, "Firebase rules open to all", r"allow\s+(?:read|write|read,\s*write)\s*:\s*if\s+true", "high", "Anyone can read/write. Scope rules to request.auth.uid."),
+    (9, "Policy that allows everything", r"(?:using|with\s+check)\s*\(\s*true\s*\)", "medium", "A true policy lets everyone through. Fine for public reads only."),
+    (11, "LLM call", r"\b(?:anthropic|openai|messages\.create|chat\.completions|generateText|streamText|generateObject|ChatOpenAI|ChatAnthropic|GoogleGenerativeAI|ollama)\b", "info",
+     "Check what untrusted content reaches the prompt and what tools the model can call."),
+    (12, "Upload handler", r"\b(?:multer|formidable|busboy|UploadFile|upload\.single|upload\.array|\.storage\s*\.from\([^)]*\)\s*\.upload|putObject|PutObjectCommand|uploadBytes|request\.files)\b", "info",
+     "Check type (magic bytes), size limit, random filename, and where files are served from."),
+    (13, "Fetch of a user-supplied URL", r"(?:fetch|axios(?:\.get|\.post)?|got|request|requests\.(?:get|post)|httpx\.(?:get|post)|urlopen)\s*\(\s*(?:req\.(?:body|query|params)|body|params|searchParams|request\.(?:args|json|form|GET|POST)|targetUrl|imageUrl|userUrl|inputUrl)", "high",
+     "Possible SSRF. Allow-list hosts and block private/metadata IPs."),
+    (14, "JWT decoded without verifying", r"\bjwt\.decode\s*\(|\bjwtDecode\s*\(|\bdecodeJwt\s*\(|jwt_decode\s*\(", "high",
+     "Decoding doesn't check the signature. Use verify with explicit algorithms for any auth decision."),
+    (14, "JWT 'none' algorithm or verification off", r"algorithms?['\"]?\s*[:=]\s*\[?[^\]\n]{0,40}['\"]none['\"]|['\"]alg['\"]\s*:\s*['\"]none['\"]|verify_signature['\"]?\s*:\s*False|jwt\.decode\([^)]*verify\s*=\s*False|ignoreExpiration\s*:\s*true", "high",
+     "Signature or expiry checking is disabled."),
+    (14, "Weak hardcoded JWT secret", r"(?:jwt\.sign|jwt\.verify|JWT_SECRET\s*[:=])\s*\(?[^)\n]*['\"](?:secret|changeme|password|mysecret|your-secret|supersecret|test)['\"]", "high",
+     "Use a long random secret from env."),
+    (14, "Supabase getSession on server", r"auth\.getSession\s*\(", "low",
+     "getSession data isn't verified. On the server use auth.getUser() for auth decisions."),
+    (16, "Plain compare on a secret", r"\b(?:token|secret|signature|apiKey|api_key|hash|otp|code|hmac|digest|password)\w*\s*(?:===|!==|==|!=)\s*\w+", "medium",
+     "Use crypto.timingSafeEqual / hmac.compare_digest for secrets."),
+    (0, "CORS wide open", r"Access-Control-Allow-Origin['\"]?\s*[:,]\s*['\"]\*|origin\s*:\s*['\"]\*['\"]|cors\(\s*\)", "low",
+     "Fine for public APIs. Not with cookies or auth headers."),
+    (0, "Debug mode on", r"\bDEBUG\s*=\s*True\b|app\.run\([^)]*debug\s*=\s*True", "medium", "Turn off debug in production."),
+]
+P = [(c, t, re.compile(r, re.I if c not in (3,) else 0), s, n) for c, t, r, s, n in P]
+
+# Repo-level "is this feature present / is a guard present" markers.
+HAS = {
+    "auth_route": re.compile(r"(?:login|signin|sign-in|sign_in|authenticate|password|otp|verify-email|reset)", re.I),
+    "rate_limit": re.compile(r"rate.?limit|ratelimit|express-rate-limit|rate-limiter-flexible|@upstash/ratelimit|slowapi|django_ratelimit|throttle|Throttler|limiter", re.I),
+    "hosted_auth": re.compile(r"supabase\.auth\.|@clerk/|next-auth|@auth/|firebase/auth|auth0|@kinde|lucia|better-auth|stack-auth", re.I),
+    "username": re.compile(r"\b(?:username|user_name|handle|display_?name|slug)\b", re.I),
+    "normalize": re.compile(r"normalize\(\s*['\"]NFKC|NFKC|unicodedata\.normalize|confusable|homoglyph|\[a-z0-9_\]", re.I),
+    "coupon": re.compile(r"\b(?:coupon|promo|redeem|voucher|gift.?card|credits?|balance|withdraw|referral)\b", re.I),
+    "atomic": re.compile(r"\btransaction\b|\$transaction|for\s+update|\bunique\b|on\s+conflict|\.rpc\(|atomic|increment|decrement|idempotency", re.I),
+    "upload_validate": re.compile(r"mimetype|fileFilter|file-type|magic|limits\s*:\s*\{|fileSize|maxFileSize|content_type|allowedTypes|accept=", re.I),
+    "llm_untrusted": re.compile(r"pdf-parse|pdfjs|pdf\.js|PyPDF|pypdf|pdfplumber|unstructured|mammoth|cheerio|readability|scrape|firecrawl|puppeteer|playwright|gmail|imap", re.I),
+    "admin": re.compile(r"/admin\b|\badmin(?:Route|Page|Panel|Dashboard)\b|app/admin|pages/admin|routes/admin", re.I),
+    "user_lookup_early_return": re.compile(r"(?:user not found|no user|User does not exist|email not found|invalid email)", re.I),
+}
+
+SQL_CREATE = re.compile(r"create\s+table\s+(?:if\s+not\s+exists\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?", re.I)
+SQL_RLS = re.compile(r"alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?\s+enable\s+row\s+level\s+security", re.I)
+
+
+def redact(s):
+    s = s.strip()
+    return s[:6] + "****" if len(s) > 6 else "****"
+
+
+def is_client_path(rel):
+    r = rel.replace("\\", "/").lower()
+    if r.endswith((".html", ".htm")):
+        return True
+    if any(h in "/" + r for h in ("/" + x for x in CLIENT_HINTS)):
+        return not any(x in r for x in ("/api/", "server", "/functions/", "supabase/functions", ".server."))
+    if r.startswith("src/") and not any(x in r for x in ("/api/", "server", "/lib/server", "actions")):
+        return True  # SPA source usually ships to the browser
+    return False
+
+
+def git_tracked(root):
+    try:
+        out = subprocess.run(["git", "-C", root, "ls-files"], capture_output=True, text=True, timeout=30)
+        return set(out.stdout.splitlines()) if out.returncode == 0 else None
+    except Exception:
+        return None
+
+
+def walk(root):
+    for d, dirs, files in os.walk(root):
+        rel_d = os.path.relpath(d, root).replace("\\", "/")
+        dirs[:] = [x for x in dirs if x not in SKIP_DIRS and f"{rel_d}/{x}".lstrip("./") not in SKIP_DIRS]
+        for f in files:
+            yield os.path.join(d, f), os.path.relpath(os.path.join(d, f), root).replace("\\", "/")
+
+
+class Scan:
+    def __init__(self):
+        self.findings = []
+        self.seen = {}
+
+    def add(self, check, title, severity, where, note, evidence="", kind="review"):
+        key = (check, title, where.rsplit(":", 1)[0] if where[-1:].isdigit() else where)
+        if key in self.seen:  # one finding per file per issue; count the rest
+            self.seen[key]["also"] += 1
+            return
+        f = {"check": check, "check_name": CHECKS[check], "title": title, "severity": severity,
+             "confidence": kind, "where": where, "evidence": evidence[:160], "note": note, "also": 0}
+        self.seen[key] = f
+        self.findings.append(f)
+
+
+def scan_repo(root, s):
+    tracked = git_tracked(root)
+    flags = {k: [] for k in HAS}
+    sql_created, sql_rls = {}, set()
+    gitignore = ""
+    gi = os.path.join(root, ".gitignore")
+    if os.path.exists(gi):
+        gitignore = open(gi, errors="ignore").read()
+
+    for path, rel in walk(root):
+        name = os.path.basename(rel)
+        ext = os.path.splitext(name)[1].lower()
+        is_env = name.startswith(".env")
+
+        # ---- check 7: env / junk files
+        if is_env and not name.endswith((".example", ".sample", ".template")):
+            if tracked is not None and rel in tracked:
+                s.add(7, ".env file committed to git", "high", rel,
+                      "Remove with git rm --cached, add to .gitignore, rotate every key in it. History still has it.", kind="confirmed")
+            if is_client_path(rel) or rel.count("/") == 0 and os.path.exists(os.path.join(root, "index.html")):
+                s.add(7, ".env file inside a served folder", "high", rel,
+                      "This folder is served to the web. Anyone can download the file.", kind="confirmed")
+        if name in (".DS_Store",) or ext in (".bak", ".sql.gz", ".dump") or name.endswith("~"):
+            if tracked is None or rel in tracked:
+                s.add(0, "Junk/backup file in repo", "low", rel, "Delete it and add to .gitignore; it can leak file names or data.", kind="confirmed")
+
+        if ext not in CODE_EXT and not is_env:
+            continue
+        try:
+            if os.path.getsize(path) > MAX_BYTES:
+                continue
+            text = open(path, encoding="utf-8", errors="ignore").read()
+        except Exception:
+            continue
+        lines = text.splitlines()
+        minified = any(len(l) > 1500 for l in lines[:50])
+        client = is_client_path(rel)
+
+        # ---- check 3: secrets (also in minified bundles)
+        for i, line in enumerate(lines, 1):
+            if len(line) > 20000:
+                chunks = [line[j:j + 20000] for j in range(0, len(line), 19900)]
+            else:
+                chunks = [line]
+            for chunk in chunks:
+                for title, rx, sev in SECRETS:
+                    for m in re.finditer(rx, chunk):
+                        where = f"{rel}:{i}"
+                        if is_env:
+                            ttl, sv, note = f"{title} in env file", "info", "Fine if the env file is not committed or served (see check 7)."
+                            if tracked is not None and rel in tracked:
+                                sv, note = "high", "This env file is committed. Treat the key as leaked and rotate it."
+                            s.add(3, ttl, sv, where, note, redact(m.group(0)), "confirmed")
+                        else:
+                            sv = sev if client else ("high" if sev == "high" else sev)
+                            note = ("Shipped to the browser. Move the call server-side and ROTATE the key." if client
+                                    else "Hardcoded secret in source. Move to a server-only env var and rotate it.")
+                            s.add(3, title + (" in client code" if client else " hardcoded"), sv, where, note, redact(m.group(0)), "confirmed")
+                for m in JWT_RE.finditer(chunk):
+                    try:
+                        import base64
+                        pl = m.group(1) + "=" * (-len(m.group(1)) % 4)
+                        payload = json.loads(base64.urlsafe_b64decode(pl))
+                    except Exception:
+                        continue
+                    if payload.get("role") == "service_role":
+                        s.add(3, "Supabase service_role key" + (" in client code" if client else ""), "high", f"{rel}:{i}",
+                              "service_role bypasses all RLS. Never ship it. Rotate it (Settings > API).", redact(m.group(0)), "confirmed")
+                for m in PUBLIC_ENV_SECRET.finditer(chunk):
+                    s.add(3, "Secret-looking env var with a public prefix", "high", f"{rel}:{i}",
+                          "Public-prefixed env vars are bundled into the browser.", m.group(0), "confirmed")
+
+        if minified:
+            continue
+
+        # ---- code patterns
+        for i, line in enumerate(lines, 1):
+            if len(line) > 600:
+                continue
+            for check, title, rx, sev, note in P:
+                if check == 11 or check == 12:
+                    continue  # handled as presence below
+                if client and check in SERVER_ONLY:
+                    continue  # these attacks only matter in server code
+                if rx.search(line):
+                    s.add(check, title, sev, f"{rel}:{i}", note, line.strip())
+
+        # ---- presence markers
+        lower_rel = rel.lower()
+        for k, rx in HAS.items():
+            if rx.search(text) or (k in ("auth_route", "admin") and rx.search(lower_rel)):
+                flags[k].append(rel)
+        for check, title, rx, sev, note in P:
+            if check in (11, 12):
+                m = rx.search(text)
+                if m:
+                    ln = text[:m.start()].count("\n") + 1
+                    s.add(check, title, sev, f"{rel}:{ln}", note, lines[ln - 1].strip() if ln <= len(lines) else "")
+
+        # ---- check 9: SQL tables without RLS
+        if ext == ".sql":
+            for m in SQL_CREATE.finditer(text):
+                sql_created.setdefault(m.group(1).lower(), f"{rel}:{text[:m.start()].count(chr(10)) + 1}")
+            for m in SQL_RLS.finditer(text):
+                sql_rls.add(m.group(1).lower())
+
+    # ---- repo-level conclusions
+    for t, where in sql_created.items():
+        if t not in sql_rls:
+            s.add(9, f"Table '{t}' created without enabling RLS", "high", where,
+                  "If this is Supabase/Postgres exposed via an API, anyone can read/write it. Add: alter table ... enable row level security; plus policies.",
+                  kind="confirmed")
+
+    code_auth = [f for f in flags["auth_route"] if re.search(r"\.(js|ts|tsx|jsx|py|rb|php|go|mjs)$", f) and re.search(r"api|server|route|auth|login|views|controllers", f, re.I)]
+    if code_auth and not flags["rate_limit"]:
+        hosted = bool(flags["hosted_auth"])
+        s.add(6, "Auth code found but no rate limiting", "low" if hosted else "high", code_auth[0],
+              "Hosted auth has built-in limits (confirm they're on); custom login/reset/OTP routes need a rate limiter." if hosted
+              else "Add a rate limiter to login, signup, reset and OTP routes.")
+
+    if flags["username"] and code_auth and not flags["normalize"]:
+        s.add(15, "Usernames/handles without Unicode normalization", "medium", flags["username"][0],
+              "Normalize (NFKC + lowercase) and enforce uniqueness on the normalized value.")
+
+    no_atomic = [f for f in flags["coupon"] if f not in flags["atomic"] and re.search(r"api|server|functions|routes|controllers|actions|views|models|services|lib/db|supabase|prisma|\.sql$|\.py$|\.rb$|\.php$|\.go$", f, re.I) and re.search(r"\.(js|ts|py|rb|php|go|sql|mjs)$", f)]
+    if no_atomic:
+        s.add(10, "Coupon/credit/balance logic without an obvious atomic guard", "medium", no_atomic[0],
+              "Check for read-then-write. Use a unique constraint, conditional update, or transaction. Other files: "
+              + ", ".join(no_atomic[1:5]))
+
+    llm_files = [f["where"].split(":")[0] for f in s.findings if f["check"] == 11]
+    if llm_files and flags["llm_untrusted"]:
+        s.add(11, "LLM plus untrusted documents/web content", "medium", flags["llm_untrusted"][0],
+              "Untrusted text reaches a model. Limit the model's tools/data and confirm side-effect actions.")
+
+    up_files = [f["where"].split(":")[0] for f in s.findings if f["check"] == 12]
+    for f in up_files:
+        if f not in flags["upload_validate"]:
+            s.add(12, "Upload without visible type/size validation", "high", f, "Add type allow-list (magic bytes), size cap, random names.")
+
+    for f in flags["admin"][:5]:
+        s.add(2, "Admin area found", "info", f, "Confirm every admin page AND its API routes check role on the server.")
+    if flags["user_lookup_early_return"]:
+        s.add(16, "Distinct 'user not found' message", "medium", flags["user_lookup_early_return"][0],
+              "Use one generic error and a dummy hash compare so timing and text don't reveal which emails exist.")
+
+    if tracked is not None and (tracked or os.path.isdir(os.path.join(root, ".git"))):
+        if not re.search(r"^\s*\.env", gitignore, re.M):
+            s.add(7, ".gitignore does not ignore .env files", "medium", ".gitignore",
+                  "Add .env* (and !.env.example) to .gitignore before anyone creates one.", kind="confirmed")
+
+
+# ---------- live probe ----------
+def http(url, ctx, method="GET", limit=400_000):
+    req = urllib.request.Request(url, method=method, headers={"User-Agent": "app-security-audit/1.0"})
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            return None
+    opener = urllib.request.build_opener(NoRedirect, urllib.request.HTTPSHandler(context=ctx))
+    try:
+        r = opener.open(req, timeout=15)
+        return r.status, dict(r.headers), r.read(limit).decode("utf-8", "ignore")
+    except urllib.error.HTTPError as e:
+        try:
+            body = e.read(limit).decode("utf-8", "ignore")
+        except Exception:
+            body = ""
+        return e.code, dict(e.headers or {}), body
+    except Exception as e:
+        return None, {}, str(e)
+
+
+def probe(url, s):
+    ctx = ssl.create_default_context(cafile=os.environ.get("SSL_CERT_FILE") or os.environ.get("REQUESTS_CA_BUNDLE") or None)
+    base = url.rstrip("/")
+    st, hdr, home = http(base + "/", ctx)
+    if st is None:
+        s.add(0, "Could not reach live URL", "info", base, home)
+        return
+    # catch-all detection: a random path that returns 200 means 200s mean nothing
+    rst, _, rbody = http(base + "/zz-not-a-real-page-7731", ctx)
+    spa = rst == 200
+
+    for path in ["/.env", "/.env.local", "/.env.production", "/.env.development", "/.git/config", "/.git/HEAD",
+                 "/.DS_Store", "/config.json", "/backup.zip", "/backup.sql", "/database.sql", "/.vscode/sftp.json"]:
+        st2, _, body = http(base + path, ctx, limit=20000)
+        if st2 != 200 or (spa and body[:200] == rbody[:200]):
+            continue
+        if path.startswith("/.env") and re.search(r"^[A-Z_][A-Z0-9_]*\s*=", body, re.M):
+            s.add(7, f"{path} is publicly downloadable", "critical", base + path,
+                  "Every key in this file is stolen. Rotate all of them today, then block the file.", kind="confirmed")
+        elif path.startswith("/.git") and ("[core]" in body or body.startswith("ref:")):
+            s.add(7, ".git folder is served", "critical", base + path,
+                  "Your whole source history can be downloaded, including any old secrets.", kind="confirmed")
+        elif path == "/.DS_Store" and body[:8].encode("latin-1", "ignore").find(b"Bud1") >= 0 or path == "/.DS_Store" and "Bud1" in body[:16]:
+            s.add(0, ".DS_Store is served", "low", base + path, "Leaks file and folder names. Delete it and stop deploying it.", kind="confirmed")
+        elif path not in ("/.DS_Store",):
+            s.add(7, f"{path} returns 200", "medium", base + path, "Open it and check what it exposes.")
+
+    for path in ["/admin", "/admin/", "/api/admin", "/dashboard", "/wp-admin"]:
+        st2, h2, body = http(base + path, ctx, limit=50000)
+        if st2 == 200 and not (spa and body[:200] == rbody[:200]):
+            looks_login = re.search(r"type=['\"]?password|sign ?in|log ?in", body, re.I)
+            s.add(2, f"{path} loads without a redirect", "low" if looks_login else "high", base + path,
+                  "Shows a login form; confirm the API behind it checks role." if looks_login
+                  else "Admin page loads for a stranger. Check it shows nothing and its API routes require an admin.")
+        elif st2 == 200 and spa:
+            s.add(2, f"{path} served by SPA catch-all", "info", base + path,
+                  "Can't tell from outside. The page's data calls must require an admin on the server.")
+
+    # security headers
+    lh = {k.lower(): v for k, v in hdr.items()}
+    missing = [h for h in ("content-security-policy", "strict-transport-security", "x-content-type-options") if h not in lh]
+    if "x-frame-options" not in lh and "frame-ancestors" not in lh.get("content-security-policy", ""):
+        missing.append("x-frame-options / frame-ancestors")
+    if missing:
+        s.add(0, "Missing security headers", "low", base, "Missing: " + ", ".join(missing) + ". CSP is the main XSS backstop.", kind="confirmed")
+
+    # scripts shipped to the browser: scan for secrets
+    srcs = re.findall(r"<script[^>]+src=['\"]([^'\"]+)['\"]", home, re.I)
+    srcs += re.findall(r"<link[^>]+href=['\"]([^'\"]+\.js)['\"]", home, re.I)
+    host = urllib.parse.urlparse(base).netloc
+    bodies = [(base + "/", home)]
+    for src in srcs[:40]:
+        u = urllib.parse.urljoin(base + "/", src)
+        if urllib.parse.urlparse(u).netloc != host:
+            continue
+        st3, _, js = http(u, ctx, limit=MAX_BYTES)
+        if st3 == 200:
+            bodies.append((u, js))
+    for u, body in bodies:
+        for title, rx, sev in SECRETS:
+            for m in re.finditer(rx, body):
+                s.add(3, title + " served to browsers", "critical" if sev == "high" else sev, u,
+                      "Live in your site's files. Rotate it now and move the call server-side.", redact(m.group(0)), "confirmed")
+        for m in JWT_RE.finditer(body):
+            try:
+                import base64
+                pl = m.group(1) + "=" * (-len(m.group(1)) % 4)
+                if json.loads(base64.urlsafe_b64decode(pl)).get("role") == "service_role":
+                    s.add(3, "Supabase service_role key served to browsers", "critical", u,
+                          "Anyone can bypass RLS on your whole database. Rotate it now.", redact(m.group(0)), "confirmed")
+            except Exception:
+                pass
+        if re.search(r"sourceMappingURL=", body) and u.endswith(".js"):
+            s.add(0, "Source maps referenced in production", "info", u, "Your original source may be readable. Fine if no secrets are in it.")
+
+
+SERVER_ONLY = {5, 8, 13, 16}
+SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("root")
+    ap.add_argument("--url", help="live site to probe")
+    ap.add_argument("--out", help="write JSON here")
+    a = ap.parse_args()
+    root = os.path.abspath(a.root)
+    s = Scan()
+    scan_repo(root, s)
+    if a.url:
+        probe(a.url, s)
+    s.findings.sort(key=lambda f: (SEV_ORDER[f["severity"]], f["check"] or 99, f["where"]))
+
+    by_check = {c: [f for f in s.findings if f["check"] == c] for c in CHECKS}
+    print(f"Scanned {root}" + (f" + {a.url}" if a.url else ""))
+    print(f"{len(s.findings)} leads. Every one needs a human look.\n")
+    for c in list(range(1, 17)) + [0]:
+        fs = by_check[c]
+        worst = fs[0]["severity"] if fs else "-"
+        print(f"{c:>2}. {CHECKS[c]:<44} {len(fs):>3} leads  worst: {worst}")
+    print()
+    for f in s.findings:
+        if f["severity"] in ("critical", "high"):
+            print(f"[{f['severity'].upper()}] #{f['check']} {f['title']} @ {f['where']}")
+            if f["evidence"]:
+                print(f"    {f['evidence']}")
+    if a.out:
+        with open(a.out, "w") as fh:
+            json.dump({"root": root, "url": a.url, "checks": CHECKS, "findings": s.findings}, fh, indent=2)
+        print(f"\nJSON: {a.out}")
+
+
+if __name__ == "__main__":
+    main()
