@@ -36,6 +36,20 @@ CHECKS = {
     15: "Lookalike usernames",
     16: "Timing leaks",
     0: "Extra",
+    # Advanced tier: only matters when the app has the feature. Shown as A1..A13.
+    101: "A1 bcrypt 72-byte cutoff",
+    102: "A2 Predictable random tokens",
+    103: "A3 Authenticator code replay",
+    104: "A4 Regex that freezes the server (ReDoS)",
+    105: "A5 Microsoft login by email (nOAuth)",
+    106: "A6 GraphQL alias brute force",
+    107: "A7 SAML signature bypass",
+    108: "A8 Homemade CBC encryption (padding oracle)",
+    109: "A9 Server-side template injection",
+    110: "A10 XML external entities (XXE)",
+    111: "A11 Cross-site WebSocket hijacking",
+    112: "A12 Web cache poisoning",
+    113: "A13 Own HTTP/2 server or proxy (Rapid Reset, smuggling)",
 }
 
 SKIP_DIRS = {
@@ -117,6 +131,44 @@ P = [
      "getSession data isn't verified. On the server use auth.getUser() for auth decisions."),
     (16, "Plain compare on a secret", r"\b(?:token|secret|signature|apiKey|api_key|hash|otp|code|hmac|digest|password)\w*\s*(?:===|!==|==|!=)\s*\w+", "medium",
      "Use crypto.timingSafeEqual / hmac.compare_digest for secrets."),
+    # ---- core additions
+    (6, "trust proxy set to true", r"set\(\s*['\"]trust proxy['\"]\s*,\s*true|trustProxy\s*:\s*true", "high",
+     "Anyone can fake their IP with X-Forwarded-For and dodge per-IP limits. Set it to the real number of proxies, and limit per account too."),
+    (8, "Deep merge of request data (prototype pollution)", r"(?:\b_|lodash|\bdeepmerge|\bmerge|\bdefaultsDeep|\bsetWith|\bset)\s*(?:\.\s*(?:merge|defaultsDeep|set|setWith|mergeWith))?\s*\([^)\n]*\b(?:req\.(?:body|query|params)|body|payload|input)\b", "high",
+     "A __proto__ key can poison every object in the process. Validate with a schema, block __proto__/constructor/prototype, use Map for user-keyed data."),
+    (14, "JWT algorithm taken from the token", r"algorithms?\s*:\s*\[?\s*(?:\w+\.)*(?:header|decoded|token|jwt)\w*\.alg\b", "high",
+     "Algorithm confusion. Pin the algorithm in code, never read it from the token."),
+    # ---- advanced tier (A1..A13)
+    (101, "bcrypt fed more than the password", r"(?:bcrypt|bcryptjs|hashpw|generate_password_hash)\w*(?:\.\w+)?\s*\([^)\n]*(?:\+|\$\{|\bf['\"]|\.format\(|concat|join\()", "high",
+     "bcrypt ignores everything past 72 bytes. Hash only the password and cap it at 72 bytes (or use Argon2id)."),
+    (102, "Math.random for a token/code/ID", r"Math\.random\(\)(?=[^\n]*\b(?:token|code|secret|invite|reset|session|otp|key|nonce|salt|password|pin|uuid|slug)\w*)|\b(?:token|code|secret|invite|reset|session|otp|key|nonce|salt|password|pin)\w*\s*[:=][^\n]*Math\.random\(\)", "high",
+     "Math.random is predictable. Use crypto.getRandomValues / crypto.randomUUID / crypto.randomBytes."),
+    (102, "Non-crypto random for a token (Python)", r"\b(?:token|code|secret|invite|reset|otp|key|nonce|salt|password|pin)\w*\s*=\s*[^\n]*\brandom\.(?:random|randint|choice|choices|getrandbits)\(", "high",
+     "Use the secrets module (secrets.token_urlsafe)."),
+    (103, "Authenticator (TOTP) code check", r"\b(?:otplib|speakeasy|pyotp|totp\.verify|authenticator\.(?:verify|check)|verifyTotp|verify_totp|TOTP\()", "info",
+     "If you verify codes yourself, store the last accepted time step per user and refuse reuse (RFC 6238 5.2)."),
+    (104, "Regex with nested repetition", r"(?:/|RegExp\(|re\.(?:compile|match|search|fullmatch|sub)\(\s*r?['\"])[^\n]*\((?:[^()\n]|\\.)*[+*](?:[^()\n])*\)\s*[+*{]", "medium",
+     "Patterns like (a+)+ can hang on crafted input. Cap input length first and rewrite the regex or use string functions."),
+    (105, "Microsoft / Azure AD login", r"AzureAD|azure-ad|AzureADProvider|MicrosoftEntraID|login\.microsoftonline\.com|provider\s*:\s*['\"](?:azure|microsoft)|signInWithOAuth\(\s*\{[^}]*azure", "info",
+     "Match users on oid+tid (or sub), never the email claim. Never merge accounts on an unverified email."),
+    (106, "GraphQL API", r"(?<![\w-])(?:apollo-server|@apollo/server|graphql-yoga|mercurius|express-graphql|graphql-http|strawberry|graphene|type-graphql|@nestjs/graphql|pothos)\b|\bbuildSchema\(|\bgql`", "info",
+     "One request can carry hundreds of aliased login/2FA/coupon checks. Count attempts per account in code and cap aliases."),
+    (107, "SAML sign-in", r"\b(?:ruby-saml|omniauth-saml|passport-saml|@node-saml|node-saml|samlify|python3-saml|onelogin\.saml|pysaml2|saml2-js)\b", "info",
+     "Keep the SAML library on its latest release (ruby-saml >= 1.17.0, omniauth-saml >= 2.2.1)."),
+    (108, "CBC-mode encryption", r"aes-\d+-cbc|AES\.MODE_CBC|modes\.CBC\(|/CBC/|CipherMode\.CBC", "medium",
+     "Use AES-GCM or the framework's encrypted sessions, and one generic error for any decryption failure."),
+    (109, "Template built from user input", r"render_template_string\s*\(|(?:Handlebars|handlebars)\.compile\s*\(\s*(?:req|body|user|input|params|template)|(?:ejs|pug|nunjucks|swig|dot|eta)\.(?:render|renderString|compile)\s*\(\s*(?:req|body|user|input|params)|Environment\([^)]*\)\.from_string\(|\bTemplate\(\s*(?:request|req|body|user|input)|_\.template\s*\(\s*(?:req|body|user|input)", "high",
+     "User input must be a variable passed to a template, never part of the template text."),
+    (110, "XML parser with entities on", r"noent\s*:\s*true|resolve_entities\s*=\s*True|processEntities\s*:\s*true|XMLParser\([^)]*load_dtd\s*=\s*True|DocumentBuilderFactory\.newInstance\(", "high",
+     "Turn off external entities, DTDs and XInclude in the parser."),
+    (110, "XML parsing", r"\b(?:libxmljs2?|xml2js|fast-xml-parser|xmldom|@xmldom/xmldom|sax|lxml|xml\.etree|minidom|xml\.sax|defusedxml)\b", "info",
+     "If users supply the XML (SVG, office files, RSS, SAML), confirm entities/DTDs are off. In Python, use defusedxml."),
+    (111, "WebSocket server", r"new\s+WebSocketServer|WebSocket\.Server\(|require\(['\"]ws['\"]\)|from\s+['\"]ws['\"]|socket\.io|@fastify/websocket|express-ws|websockets\.serve|channels\.generic\.websocket|@nestjs/websockets", "info",
+     "If the socket uses cookie sessions, check the Origin header on the handshake and require a per-session token."),
+    (112, "Response built from X-Forwarded-Host", r"x-forwarded-host|X_FORWARDED_HOST|forwardedHost", "medium",
+     "If a CDN caches this, one bad header poisons everyone's copy. Don't build URLs from request headers; use a configured base URL."),
+    (113, "Own HTTP/2 server", r"http2\.createSecureServer|http2\.createServer|\bhttp2\s+on\b|listen\s+\d+[^;\n]*\bhttp2\b", "info",
+     "Make sure the server/proxy is patched for CVE-2023-44487 (Rapid Reset)."),
     (0, "CORS wide open", r"Access-Control-Allow-Origin['\"]?\s*[:,]\s*['\"]\*|origin\s*:\s*['\"]\*['\"]|cors\(\s*\)", "low",
      "Fine for public APIs. Not with cookies or auth headers."),
     (0, "Debug mode on", r"\bDEBUG\s*=\s*True\b|app\.run\([^)]*debug\s*=\s*True", "medium", "Turn off debug in production."),
@@ -134,11 +186,14 @@ HAS = {
     "atomic": re.compile(r"\btransaction\b|\$transaction|for\s+update|\bunique\b|on\s+conflict|\.rpc\(|atomic|increment|decrement|idempotency", re.I),
     "upload_validate": re.compile(r"mimetype|fileFilter|file-type|magic|limits\s*:\s*\{|fileSize|maxFileSize|content_type|allowedTypes|accept=", re.I),
     "llm_untrusted": re.compile(r"pdf-parse|pdfjs|pdf\.js|PyPDF|pypdf|pdfplumber|unstructured|mammoth|cheerio|readability|scrape|firecrawl|puppeteer|playwright|gmail|imap", re.I),
+    "origin_check": re.compile(r"origin", re.I),
     "admin": re.compile(r"/admin\b|\badmin(?:Route|Page|Panel|Dashboard)\b|app/admin|pages/admin|routes/admin", re.I),
     "user_lookup_early_return": re.compile(r"(?:user not found|no user|User does not exist|email not found|invalid email)", re.I),
 }
 
 CLIENT_ENV_SECRET = re.compile(r"(?:process\.env|import\.meta\.env)\.(?!(?:NEXT_PUBLIC|VITE|PUBLIC)_SUPABASE_(?:ANON|PUBLISHABLE))\w*(?:SECRET|SERVICE_ROLE|PRIVATE)\w*")
+SQL_VIEW = re.compile(r"create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?", re.I)
+SQL_VIEW_FIX = re.compile(r"alter\s+view\s+(?:\"?public\"?\.)?\"?(\w+)\"?\s+set\s*\(\s*security_invoker", re.I)
 SQL_CREATE = re.compile(r"create\s+table\s+(?:if\s+not\s+exists\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?", re.I)
 SQL_RLS = re.compile(r"alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?\s+enable\s+row\s+level\s+security", re.I)
 
@@ -195,6 +250,7 @@ def scan_repo(root, s):
     tracked = git_tracked(root)
     flags = {k: [] for k in HAS}
     sql_created, sql_rls = {}, set()
+    sql_views, sql_view_fixed = {}, set()
     gitignore = ""
     gi = os.path.join(root, ".gitignore")
     if os.path.exists(gi):
@@ -220,6 +276,20 @@ def scan_repo(root, s):
         if ext == ".map" and is_client_path(rel):
             s.add(7, "Source map in a served folder", "low", rel,
                   "Lets anyone read your original source. Turn off production source maps or don't deploy them.", kind="confirmed")
+        if name == "Gemfile.lock":
+            try:
+                lock = open(path, errors="ignore").read()
+            except Exception:
+                lock = ""
+            for gem, minv in (("ruby-saml", (1, 17, 0)), ("omniauth-saml", (2, 2, 1))):
+                m = re.search(r"^\s{4}" + re.escape(gem) + r" \((\d+)\.(\d+)\.?(\d*)", lock, re.M)
+                if m and tuple(int(x or 0) for x in m.groups()) < minv:
+                    s.add(107, f"{gem} below {'.'.join(map(str, minv))}", "critical", rel,
+                          "CVE-2024-45409: attackers can forge SAML logins as any user. Update now.", m.group(0).strip(), "confirmed")
+        if name in ("nginx.conf", "Caddyfile", "haproxy.cfg", "traefik.yml", "traefik.toml", "envoy.yaml") or rel.endswith((".nginx", "/nginx/default.conf")):
+            s.add(113, "Own reverse proxy config", "info", rel,
+                  "You run your own proxy: keep it patched (CVE-2023-44487), prefer HTTP/2 end to end, reject requests with both Content-Length and Transfer-Encoding.",
+                  kind="confirmed")
         if ext not in CODE_EXT and not is_env:
             continue
         try:
@@ -278,7 +348,7 @@ def scan_repo(root, s):
             if len(line) > 600:
                 continue
             for check, title, rx, sev, note in P:
-                if check == 11 or check == 12:
+                if check in PRESENCE:
                     continue  # handled as presence below
                 if client and check in SERVER_ONLY:
                     continue  # these attacks only matter in server code
@@ -291,7 +361,7 @@ def scan_repo(root, s):
             if rx.search(text) or (k in ("auth_route", "admin") and rx.search(lower_rel)):
                 flags[k].append(rel)
         for check, title, rx, sev, note in P:
-            if check in (11, 12):
+            if check in PRESENCE and not (client and check in SERVER_ONLY):
                 m = rx.search(text)
                 if m:
                     ln = text[:m.start()].count("\n") + 1
@@ -299,6 +369,12 @@ def scan_repo(root, s):
 
         # ---- check 9: SQL tables without RLS
         if ext == ".sql":
+            for m in SQL_VIEW.finditer(text):
+                stmt = text[m.start():m.start() + 400].split(";")[0]
+                if "security_invoker" not in stmt.lower():
+                    sql_views.setdefault(m.group(1).lower(), f"{rel}:{text[:m.start()].count(chr(10)) + 1}")
+            for m in SQL_VIEW_FIX.finditer(text):
+                sql_view_fixed.add(m.group(1).lower())
             for m in SQL_CREATE.finditer(text):
                 sql_created.setdefault(m.group(1).lower(), f"{rel}:{text[:m.start()].count(chr(10)) + 1}")
             for m in SQL_RLS.finditer(text):
@@ -310,6 +386,17 @@ def scan_repo(root, s):
             s.add(9, f"Table '{t}' created without enabling RLS", "high", where,
                   "If this is Supabase/Postgres exposed via an API, anyone can read/write it. Add: alter table ... enable row level security; plus policies.",
                   kind="confirmed")
+
+    for v, where in sql_views.items():
+        if v not in sql_view_fixed:
+            s.add(9, f"View '{v}' skips RLS", "high", where,
+                  "Views run with their creator's rights and bypass RLS. Add with (security_invoker = true) (Postgres 15+) or move it out of the exposed schema.",
+                  kind="confirmed")
+
+    for f in [x["where"].split(":")[0] for x in s.findings if x["check"] == 111]:
+        if f not in flags["origin_check"]:
+            s.add(111, "WebSocket handshake with no Origin check", "medium", f,
+                  "Check the Origin header and require a per-session token on the handshake.")
 
     code_auth = [f for f in flags["auth_route"] if re.search(r"\.(js|ts|tsx|jsx|py|rb|php|go|mjs)$", f) and re.search(r"api|server|route|auth|login|views|controllers", f, re.I)]
     if code_auth and not flags["rate_limit"]:
@@ -446,7 +533,8 @@ def probe(url, s):
             s.add(0, "Source maps referenced in production", "info", u, "Your original source may be readable. Fine if no secrets are in it.")
 
 
-SERVER_ONLY = {5, 8, 13, 16}
+SERVER_ONLY = {5, 8, 13, 16, 101, 104, 108, 109, 110, 112}
+PRESENCE = {11, 12, 103, 105, 106, 107, 111, 113}
 SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
 
@@ -470,10 +558,16 @@ def main():
         fs = by_check[c]
         worst = fs[0]["severity"] if fs else "-"
         print(f"{c:>2}. {CHECKS[c]:<44} {len(fs):>3} leads  worst: {worst}")
+    print("\nAdvanced tier (only matters if the app has the feature):")
+    for c in range(101, 114):
+        fs = by_check[c]
+        worst = fs[0]["severity"] if fs else "-"
+        print(f"    {CHECKS[c]:<56} {len(fs):>3} leads  worst: {worst}")
     print()
     for f in s.findings:
         if f["severity"] in ("critical", "high"):
-            print(f"[{f['severity'].upper()}] #{f['check']} {f['title']} @ {f['where']}")
+            lab = f"A{f['check'] - 100}" if f["check"] > 100 else f"#{f['check']}"
+            print(f"[{f['severity'].upper()}] {lab} {f['title']} @ {f['where']}")
             if f["evidence"]:
                 print(f"    {f['evidence']}")
     if a.out:
