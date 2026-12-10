@@ -81,6 +81,10 @@ P = [
     (1, "React raw HTML", r"dangerouslySetInnerHTML", "medium", "Make sure the HTML is sanitized (DOMPurify) or trusted."),
     (1, "Template raw HTML", r"v-html\s*=|\{@html\s|\|\s*safe\b|\{\{\{[^}]+\}\}\}|\bmark_safe\s*\(|html_safe\b|<%-", "medium",
      "Raw HTML output. Confirm the value can't come from a user."),
+    (1, "Markdown rendered with raw HTML", r"rehype-raw|markdown-?it\([^)]*html\s*:\s*true|\bhtml\s*:\s*true\b|marked(?:\.parse)?\s*\(", "medium",
+     "Markdown can carry HTML. Sanitize the output with DOMPurify."),
+    (1, "User value in href/src", r"(?:href|src)\s*=\s*\{[^}]*\b(?:user|profile|author|website|link|url)\w*", "low",
+     "Only allow http(s) URLs here, or javascript: links can run code."),
     (1, "eval / new Function", r"(?<![\w.])eval\s*\(|new\s+Function\s*\(", "medium", "Avoid eval on anything user-controlled."),
     (5, "Price/amount read from request", r"(?:req\.body|request\.json\(\)|body|params|searchParams|formData|request\.(?:form|data|json))[\w.\[\]'\"]*\b(?:price|amount|total|unit_amount|discount|cost)\b", "high",
      "Server must look up the price itself. Never trust a price from the client."),
@@ -105,6 +109,8 @@ P = [
      "Decoding doesn't check the signature. Use verify with explicit algorithms for any auth decision."),
     (14, "JWT 'none' algorithm or verification off", r"algorithms?['\"]?\s*[:=]\s*\[?[^\]\n]{0,40}['\"]none['\"]|['\"]alg['\"]\s*:\s*['\"]none['\"]|verify_signature['\"]?\s*:\s*False|jwt\.decode\([^)]*verify\s*=\s*False|ignoreExpiration\s*:\s*true", "high",
      "Signature or expiry checking is disabled."),
+    (14, "jwt.verify without pinned algorithms", r"jwt\.verify\s*\((?![^\n]*algorithms)", "medium",
+     "Pass { algorithms: ['HS256'] } (or RS256) so 'none' and algorithm swaps are rejected. Check options on the next lines too."),
     (14, "Weak hardcoded JWT secret", r"(?:jwt\.sign|jwt\.verify|JWT_SECRET\s*[:=])\s*\(?[^)\n]*['\"](?:secret|changeme|password|mysecret|your-secret|supersecret|test)['\"]", "high",
      "Use a long random secret from env."),
     (14, "Supabase getSession on server", r"auth\.getSession\s*\(", "low",
@@ -132,6 +138,7 @@ HAS = {
     "user_lookup_early_return": re.compile(r"(?:user not found|no user|User does not exist|email not found|invalid email)", re.I),
 }
 
+CLIENT_ENV_SECRET = re.compile(r"(?:process\.env|import\.meta\.env)\.(?!(?:NEXT_PUBLIC|VITE|PUBLIC)_SUPABASE_(?:ANON|PUBLISHABLE))\w*(?:SECRET|SERVICE_ROLE|PRIVATE)\w*")
 SQL_CREATE = re.compile(r"create\s+table\s+(?:if\s+not\s+exists\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?", re.I)
 SQL_RLS = re.compile(r"alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?\s+enable\s+row\s+level\s+security", re.I)
 
@@ -210,6 +217,9 @@ def scan_repo(root, s):
             if tracked is None or rel in tracked:
                 s.add(0, "Junk/backup file in repo", "low", rel, "Delete it and add to .gitignore; it can leak file names or data.", kind="confirmed")
 
+        if ext == ".map" and is_client_path(rel):
+            s.add(7, "Source map in a served folder", "low", rel,
+                  "Lets anyone read your original source. Turn off production source maps or don't deploy them.", kind="confirmed")
         if ext not in CODE_EXT and not is_env:
             continue
         try:
@@ -252,6 +262,10 @@ def scan_repo(root, s):
                     if payload.get("role") == "service_role":
                         s.add(3, "Supabase service_role key" + (" in client code" if client else ""), "high", f"{rel}:{i}",
                               "service_role bypasses all RLS. Never ship it. Rotate it (Settings > API).", redact(m.group(0)), "confirmed")
+                if client and not is_env:
+                    for m in CLIENT_ENV_SECRET.finditer(chunk):
+                        s.add(3, "Secret env var read in browser code", "high", f"{rel}:{i}",
+                              "Client code shouldn't touch this. Move the call server-side.", m.group(0), "confirmed")
                 for m in PUBLIC_ENV_SECRET.finditer(chunk):
                     s.add(3, "Secret-looking env var with a public prefix", "high", f"{rel}:{i}",
                           "Public-prefixed env vars are bundled into the browser.", m.group(0), "confirmed")
