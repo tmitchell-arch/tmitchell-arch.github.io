@@ -352,7 +352,7 @@ def scan_repo(root, s):
 
 # ---------- live probe ----------
 def http(url, ctx, method="GET", limit=400_000):
-    req = urllib.request.Request(url, method=method, headers={"User-Agent": "app-security-audit/1.0"})
+    req = urllib.request.Request(url, method=method, headers={"User-Agent": "mitchell-strategies-app-security-audit/1.0"})
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *a, **k):
             return None

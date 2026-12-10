@@ -1,9 +1,9 @@
 ---
-name: app-security-audit
-description: Audit an app for the 16 common ways vibe-coded apps get hacked (XSS, open /admin, secrets in the browser, IDOR, price tampering, no login rate limit, exposed .env, role=admin at signup, Supabase RLS off, coupon race conditions, prompt injection, malicious uploads, SSRF, unsigned JWTs, lookalike usernames, timing leaks), propose a fix plan, apply the approved fixes, and write a SECURITY-REPORT.md. Use whenever the user builds, finishes, ships, deploys or reviews an app, website, API or backend, or asks for a security check, hardening pass, pre-launch check or "is my app safe".
+name: mitchell-strategies-app-security-audit
+description: Mitchell Strategies App Security Audit. Audits an app for the 16 common ways vibe-coded apps get hacked (XSS, open /admin, secrets in the browser, IDOR, price tampering, no login rate limit, exposed .env, role=admin at signup, Supabase RLS off, coupon race conditions, prompt injection, malicious uploads, SSRF, unsigned JWTs, lookalike usernames, timing leaks), proposes a fix plan, applies the approved fixes, and writes a SECURITY-REPORT.md. Use whenever the user builds, finishes, ships, deploys or reviews an app, website, API or backend, or asks for a security check, hardening pass, pre-launch check or "is my app safe".
 ---
 
-# App security audit
+# Mitchell Strategies App Security Audit
 
 Check the app for 16 attacks, get the user's OK on a fix plan, fix, then write a report. Work in this order. **Change no code until the user approves the plan.** Do not skip the report.
 
@@ -65,7 +65,7 @@ Use the fix from `references/checks.md` and the project's existing libraries and
 Write `SECURITY-REPORT.md` in the project root. Ask before committing it if the repo is public, since it describes weaknesses. Use this shape:
 
 ```markdown
-# Security report: <app name>
+# Mitchell Strategies App Security Audit: <app name>
 Date: <date> · Scope: <repo path> <+ live URL if probed>
 
 ## Summary
