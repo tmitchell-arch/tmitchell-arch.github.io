@@ -1,0 +1,19 @@
+# robots.txt for {{domain}}
+# Open to search engines and AI search by default.
+
+User-agent: *
+Allow: /
+# Disallow: /thank-you
+# Disallow: /drafts/
+
+# Opt out of AI TRAINING only (citations in ChatGPT, Perplexity, Claude,
+# Google AI Overviews still work). Uncomment if the client wants it.
+# Note: bots in this group ignore the rules above, so repeat any Disallow lines here.
+# User-agent: GPTBot
+# User-agent: ClaudeBot
+# User-agent: Google-Extended
+# User-agent: Applebot-Extended
+# User-agent: CCBot
+# Disallow: /
+
+Sitemap: https://{{domain}}/sitemap.xml
