@@ -9,23 +9,67 @@ Goal: every site leaves our hands easy for Google to crawl and rank, and easy fo
 
 SEO and AEO are mostly the same work. AI engines pull from search indexes (ChatGPT and Copilot lean on Bing, AI Overviews and Gemini on Google). So technical SEO comes first. AEO adds: clear entity facts, schema, quotable answers, and letting AI crawlers in.
 
-## Workflow
+## Workflow: audit, then fix, then report
 
-Run these in order. Don't skip the audit.
+Every job runs all three phases in order, and each phase leaves a file. Don't fix anything before the audit is saved. Don't call the job done until the after-audit is run and the report is written.
 
-### 1. Intake
-Fill `templates/intake.md` with the client before touching code. Schema and Business Profile need exact facts: legal name, address or service area, phone, hours, services, founders, social profiles, logo URL. Never invent these. If a fact is missing, leave a `TODO:` and list it in the final report.
+Keep the files in `.seo-reports/<domain>/<YYYY-MM-DD>/` in the working directory. The dot folder keeps them off GitHub Pages and out of the audit crawl.
 
-### 2. Audit
-```bash
-python3 .claude/skills/seo-aeo-prep/scripts/audit.py https://example.com            # live site, crawls up to 25 pages
-python3 .claude/skills/seo-aeo-prep/scripts/audit.py path/to/site/ --base https://example.com   # local HTML
 ```
-It prints a markdown report: site-level files (robots.txt, sitemap, llms.txt, AI crawler access, HTTP to HTTPS redirect), per-page issues (tags, headings, alt text, image dimensions, URL slugs), broken links and images, and images over 300 KB. Add `--external` to also check links to other sites. Save it as `seo-audit-before.md` next to the site.
+.seo-reports/example.com/2026-12-11/
+  audit-before.md   phase 1
+  fixes.md          phase 2, one line per change
+  audit-after.md    phase 3
+  compare.md        phase 3
+  report.md         phase 3, the client deliverable
+```
 
-Also run pagespeed.web.dev on the home page and one service page, mobile. The script can't measure Core Web Vitals or how the layout looks on a phone.
+Run straight through by default. Stop and ask only when a fix needs a fact you don't have, a login, or approval to change copy. Log those as open and keep going with everything else.
 
-### 3. Fix on-page basics (every page)
+---
+
+## Phase 1: Audit
+
+### 1.1 Intake
+Fill `templates/intake.md` with the client's facts. Schema and Business Profile need exact facts: legal name, address or service area, phone, hours, services, founders, social profiles, logo URL. Never invent these. Missing facts become open items.
+
+### 1.2 Run the audit
+```bash
+D=.seo-reports/example.com/$(date +%F); mkdir -p $D
+python3 .claude/skills/seo-aeo-prep/scripts/audit.py https://example.com > $D/audit-before.md                  # live site
+python3 .claude/skills/seo-aeo-prep/scripts/audit.py path/to/site/ --base https://example.com > $D/audit-before.md   # local HTML
+```
+It checks site files (robots.txt, sitemap, llms.txt, AI crawler access, HTTP to HTTPS), each page (title, description, canonical, headings, alt text, image dimensions, Open Graph, schema, URL slug), broken links and images, and images over 300 KB. Add `--external` to check links to other sites.
+
+### 1.3 Manual checks the script can't do
+Append these to `audit-before.md` under `## Manual checks`, as `- [ ]` lines so they get tracked:
+- PageSpeed (pagespeed.web.dev), mobile, home and one service page. Record the score, LCP, INP and CLS.
+- Mobile layout at 375 px wide: sideways scroll, tiny text, tap targets too close.
+- Schema validity: Rich Results Test on any page that has schema.
+- AEO read-through of home, about and service pages (see `references/aeo.md`): does the opener say who, what and where? Are there FAQs? Specific facts or fluff?
+- Facts match across the site, Business Profile and LinkedIn (name, address, phone).
+- Search Console, GA4, Business Profile, Bing Webmaster Tools: set up or not?
+
+### 1.4 Tell the user
+Give a short summary: the issue count, the top 5 problems in plain words, and anything you need from them (missing facts, logins, copy approval). Then move on to Phase 2.
+
+---
+
+## Phase 2: Fix
+
+Work through `audit-before.md` top to bottom. For every `- [ ]` item, write one line in `fixes.md`:
+
+```
+- FIXED: Home: title shortened to 58 chars ("...")  [index.html]
+- OPEN (needs client): LocalBusiness schema missing phone number
+- OPEN (needs login): Search Console not verified
+- OPEN (needs approval): Home opener rewrite, draft in report
+- SKIP: /old-page has noindex on purpose (thank-you page)
+```
+
+Every audit item ends up as FIXED, OPEN with a reason, or SKIP with a reason. Nothing gets silently dropped.
+
+### 2.1 Page fixes
 Read `references/checklist.md` for the exact rules. The short version:
 - Unique `<title>`, 50 to 60 characters, main keyword first, brand last.
 - Unique meta description, 140 to 160 characters, written like an answer plus a reason to click.
@@ -35,19 +79,19 @@ Read `references/checklist.md` for the exact rules. The short version:
 - Open Graph and Twitter card tags with a 1200x630 image.
 - Descriptive internal links ("our web design services", not "click here").
 - No `noindex` on pages that should rank. Prototype and staging pages should have `noindex`.
-- Fix every broken link from the audit: update the link, or 301 redirect the dead URL to the right page.
+- Fix every broken link: update the link, or 301 redirect the dead URL to the right page.
 - Images: resize to the size they display at, convert to WebP or AVIF, keep under 200 KB (hero under 300 KB). Set `width` and `height`. `loading="lazy"` below the fold, never on the hero.
-- Mobile: check at 375 px wide. No sideways scroll, tap targets at least 44 px, body text at least 16 px.
+- Mobile: no sideways scroll at 375 px, tap targets at least 44 px, body text at least 16 px.
 - Clean slugs: lowercase, hyphens, short. When you rename a live URL, add a 301 redirect from the old one.
 - HTTPS: if http:// doesn't redirect, turn on "force HTTPS" at the host (GitHub Pages: Settings > Pages > Enforce HTTPS; Webflow: SSL is on by default; check the site settings if the audit flags it).
 
-### 4. Site-level files
+### 2.2 Site files
 - `robots.txt` from `templates/robots.txt`. Allow search and AI crawlers, point to the sitemap.
 - `sitemap.xml` listing every indexable page with `<lastmod>`.
 - `llms.txt` from `templates/llms.txt`. Cheap to add, not a ranking factor. Don't oversell it to clients.
 - A real 404 page that returns status 404.
 
-### 5. Structured data (JSON-LD)
+### 2.3 Structured data (JSON-LD)
 Use `references/schema.md`. Minimum for every site:
 - Home: `Organization` (or `LocalBusiness` / `ProfessionalService` if they serve a local area) + `WebSite`.
 - Every page: `BreadcrumbList` if the site has depth.
@@ -55,44 +99,50 @@ Use `references/schema.md`. Minimum for every site:
 - FAQ sections: `FAQPage`. Google only shows FAQ rich results for gov and health sites now, but AI engines still read it. Only mark up FAQs that are visible on the page.
 - `sameAs` must list every official profile (LinkedIn, Facebook, Instagram, YouTube, Google Business Profile URL, Crunchbase). This is how AI engines confirm the entity.
 
-Validate with Google's Rich Results Test and validator.schema.org before calling it done.
+Validate with Google's Rich Results Test and validator.schema.org.
 
-### 6. AEO content pass
+### 2.4 AEO content
 Read `references/aeo.md`. On the home, about and each service page:
 - Open with a one or two sentence answer to "what is this and who is it for". Name the business, the city or market, and the service in plain words.
 - Add a short FAQ block with real questions customers ask. Answer each in 40 to 60 words, first sentence answers it outright.
 - Use specific facts: numbers, years, client counts, named results. AI quotes specifics, skips fluff.
-- Keep facts identical across the site, Google Business Profile, LinkedIn and directories. Mismatched names, addresses or phone numbers break trust for both Google and AI.
-- Show who's behind it: an about page with names, roles, credentials, photos. That's the E-E-A-T signal.
+- Show who's behind it: names, roles, credentials, photos. That's the E-E-A-T signal.
 
-Edit copy only when the user asked for copy changes. Otherwise list suggested rewrites in the report.
+Change copy only when the user approved copy changes. Otherwise write the drafts into the report and log them as OPEN (needs approval).
 
-### 7. Content plan: what to write next
-Read `references/content-plan.md`. If the site has 3+ weeks of Search Console data, have the user export queries (Performance > Search results > filter Query by Custom (regex) > Export) and run:
+### 2.5 Tags from the client
+If the user gives you a GA4 measurement ID or a Search Console verification meta tag, install it now.
+
+Commit after each sub-step (2.1, 2.2...) so any fix can be rolled back on its own.
+
+---
+
+## Phase 3: Report
+
+### 3.1 Re-audit and compare
+Publish or deploy first if auditing a live site, then:
 ```bash
-python3 .claude/skills/seo-aeo-prep/scripts/gsc_queries.py export.zip --brand "client name"
+python3 .claude/skills/seo-aeo-prep/scripts/audit.py <same target and flags as before> > $D/audit-after.md
+python3 .claude/skills/seo-aeo-prep/scripts/compare.py $D/audit-before.md $D/audit-after.md > $D/compare.md
 ```
-Group the queries into topics, sort by impressions, mark quick wins (position 5 to 20), and outline the top 1 to 3 pages. New site with no data: build the same plan from the intake questions instead.
+Redo the manual checks from 1.3 and add them to `audit-after.md` the same way. Anything under "New since the fixes" in `compare.md` is a regression: fix it or explain it before writing the report.
 
-### 8. Backlink plan
-Read `references/backlinks.md`. Build a 10 to 20 target list for this client in four tiers (listings, relationships, earned, reclaimed) with a 90-day sequence. Only list targets with a real reason to link.
+### 3.2 Plans
+- **What to write next.** Read `references/content-plan.md`. If the site has 3+ weeks of Search Console data, have the user export queries (Performance > Search results > filter Query by Custom (regex) > Export) and run `scripts/gsc_queries.py export.zip --brand "client name"`. Group into topics, sort by impressions, mark quick wins (position 5 to 20), outline the top 1 to 3 pages. New site: build it from the intake questions.
+- **Backlinks.** Read `references/backlinks.md`. Build a 10 to 20 target list in four tiers with a 90-day sequence.
+- **Account setup.** Fill the steps from `references/google-setup.md` for whatever isn't set up yet: Search Console, GA4, Business Profile, Bing Webmaster Tools. These need the owner's login.
 
-### 9. Account setup hand-off
-These need the owner's Google login, so you can't do them. Generate the steps from `references/google-setup.md` with the client's details filled in:
-- Google Search Console (verify by DNS, submit sitemap).
-- GA4 (install tag, mark key events like form submits).
-- Google Business Profile (if they have a location or service area).
-- Bing Webmaster Tools (import from Search Console; this feeds ChatGPT search and Copilot).
+### 3.3 Write the report
+Fill `templates/report.md` and save it as `report.md`. Pull numbers from `compare.md`, fixes from `fixes.md`, and every OPEN line from `fixes.md` into "Still open" with an owner. Write it for the client: plain words, no jargon without a short explanation.
 
-If the user gives you a GA4 measurement ID or a Search Console verification meta tag, install it.
+### 3.4 Done check
+Only call the job done when all of these are true:
+- [ ] `audit-before.md`, `fixes.md`, `audit-after.md`, `compare.md` and `report.md` all exist.
+- [ ] Every item in `audit-before.md` has a FIXED, OPEN or SKIP line in `fixes.md`.
+- [ ] Nothing new in `compare.md` is left unexplained.
+- [ ] The report lists every open item with who owns it.
 
-### 10. Report
-Re-run the audit, save `seo-audit-after.md`, and give the user:
-- What you changed, by file.
-- What's still open and why (missing facts, needs a login, needs copy approval).
-- The content plan (step 7) and backlink plan (step 8).
-- The hand-off checklist from step 9.
-- How to check progress in 2 to 4 weeks: Search Console coverage and queries, GA4 traffic from AI referrers (chatgpt.com, perplexity.ai, copilot.microsoft.com, gemini.google.com), and asking the AI engines directly about the business.
+Then give the user the report's summary, the before and after numbers, and the path to `report.md`.
 
 ## Platform notes
 
@@ -106,4 +156,4 @@ Re-run the audit, save `seo-audit-after.md`, and give the user:
 - Never invent business facts, reviews, ratings or awards. `AggregateRating` only with real, on-page reviews.
 - Don't keyword-stuff. Write for one person reading.
 - Don't block Googlebot or Bingbot, ever. Blocking AI crawlers is the client's call; default to allow and explain the tradeoff.
-- Keep changes reversible: one commit per step on a branch.
+- Keep changes reversible: one commit per fix step on a branch.
