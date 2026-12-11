@@ -20,7 +20,7 @@ import urllib.request
 
 CHECKS = {
     1: "Script in the username box (XSS)",
-    2: "/admin on the end of the URL",
+    2: "/admin and private routes",
     3: "API key in the browser",
     4: "Change the number in the URL (IDOR)",
     5: "Edit the price to a penny",
@@ -50,6 +50,19 @@ CHECKS = {
     111: "A11 Cross-site WebSocket hijacking",
     112: "A12 Web cache poisoning",
     113: "A13 Own HTTP/2 server or proxy (Rapid Reset, smuggling)",
+    # Baseline: always run. Shown as B1..B12.
+    201: "B1 SQL injection",
+    202: "B2 Password storage",
+    203: "B3 Server-side input validation",
+    204: "B4 HTTPS everywhere",
+    205: "B5 Session cookie flags",
+    206: "B6 CSRF",
+    207: "B7 CORS",
+    208: "B8 Security headers",
+    209: "B9 Debug mode and error pages",
+    210: "B10 Dependencies",
+    211: "B11 Secrets in git history",
+    212: "B12 Logging and alerts",
 }
 
 SKIP_DIRS = {
@@ -169,9 +182,28 @@ P = [
      "If a CDN caches this, one bad header poisons everyone's copy. Don't build URLs from request headers; use a configured base URL."),
     (113, "Own HTTP/2 server", r"http2\.createSecureServer|http2\.createServer|\bhttp2\s+on\b|listen\s+\d+[^;\n]*\bhttp2\b", "info",
      "Make sure the server/proxy is patched for CVE-2023-44487 (Rapid Reset)."),
-    (0, "CORS wide open", r"Access-Control-Allow-Origin['\"]?\s*[:,]\s*['\"]\*|origin\s*:\s*['\"]\*['\"]|cors\(\s*\)", "low",
-     "Fine for public APIs. Not with cookies or auth headers."),
-    (0, "Debug mode on", r"\bDEBUG\s*=\s*True\b|app\.run\([^)]*debug\s*=\s*True", "medium", "Turn off debug in production."),
+    # ---- baseline (B1..B12)
+    (201, "SQL built from strings", r"(?:\.query|\.execute|\.raw|sequelize\.query|knex\.raw|db\.(?:run|all|get|exec)|cursor\.execute|\.prepare)\s*\(\s*(?:`[^`]*\$\{|['\"][^'\"]*['\"]\s*\+|f['\"]|['\"][^'\"]*['\"]\s*%\s*[\w(]|['\"][^'\"]*\{\}[^'\"]*['\"]\s*\.format)", "high",
+     "SQL injection risk. Use parameters ($1, ?, %s with a params tuple) or the ORM."),
+    (201, "Prisma unsafe raw query", r"\$(?:queryRawUnsafe|executeRawUnsafe)\s*\(", "medium",
+     "Never pass user input to the Unsafe versions. Use the tagged $queryRaw`...` form."),
+    (201, "Dynamic SQL in a database function", r"\bexecute\s+(?:format\s*\(\s*)?'[^'\n]*'\s*\|\|", "medium",
+     "String-built SQL inside a Postgres function. Use format() with %I/%L or EXECUTE ... USING."),
+    (202, "Fast hash used for passwords", r"(?:createHash\(\s*['\"](?:md5|sha1|sha256)['\"]\)|hashlib\.(?:md5|sha1|sha256)|\bmd5\(|\bsha1\()[^\n]*pass(?:word|wd)|pass(?:word|wd)[^\n]*(?:createHash\(\s*['\"](?:md5|sha1|sha256)|hashlib\.(?:md5|sha1|sha256)|\bmd5\(|\bsha1\()", "high",
+     "MD5/SHA are too fast for passwords. Use bcrypt (cost 12+) or Argon2id."),
+    (202, "Password possibly saved as sent", r"\bpassword\s*:\s*(?:req\.body|body|input|data|values|formData|args|params)\.password\b", "medium",
+     "Looks like the raw password goes into the record. Hash it first (unless an auth provider receives it)."),
+    (204, "Hardcoded http:// URL", r"(?:fetch\(\s*|axios\.\w+\(\s*|src\s*=\s*)['\"`]http://(?!localhost|127\.0\.0\.1|0\.0\.0\.0|www\.w3\.org)", "low",
+     "Plain HTTP request or asset (mixed content). Use https://."),
+    (207, "CORS wide open", r"Access-Control-Allow-Origin['\"]?\s*[:,]\s*['\"]\*|origin\s*:\s*['\"]\*['\"]|cors\(\s*\)", "low",
+     "Fine for a public API. Not with cookies or auth headers: allow-list your domains."),
+    (207, "CORS reflects any origin", r"origin\s*:\s*true\b|callback\(\s*null\s*,\s*true\s*\)|cb\(\s*null\s*,\s*true\s*\)", "medium",
+     "Echoing any Origin with credentials lets any site read users' data. Allow-list your domains."),
+    (209, "Debug mode on", r"\bDEBUG\s*=\s*True\b|app\.run\([^)]*debug\s*=\s*True", "medium", "Turn off debug in production."),
+    (209, "Error details sent to the user", r"(?:res\.(?:send|json)|\.status\(\d+\)\.(?:send|json)|Response\.json|NextResponse\.json|jsonify)\s*\([^)\n]*\b(?:err|error|e|ex|exc)\.(?:stack|message)\b|traceback\.format_exc\(\)", "medium",
+     "Send a generic message with a reference ID; keep details in server logs."),
+    (212, "Secret written to logs", r"console\.(?:log|info|debug|warn)\([^)\n]*\b(?:password|passwd|secret|apiKey|api_key|accessToken|refreshToken|authorization|cardNumber)\w*|logger?\.\w+\([^)\n]*\b(?:password|secret|api_key|apiKey)\w*", "medium",
+     "Never log passwords, tokens or keys."),
 ]
 P = [(c, t, re.compile(r, re.I if c not in (3,) else 0), s, n) for c, t, r, s, n in P]
 
@@ -187,6 +219,11 @@ HAS = {
     "upload_validate": re.compile(r"mimetype|fileFilter|file-type|magic|limits\s*:\s*\{|fileSize|maxFileSize|content_type|allowedTypes|accept=", re.I),
     "llm_untrusted": re.compile(r"pdf-parse|pdfjs|pdf\.js|PyPDF|pypdf|pdfplumber|unstructured|mammoth|cheerio|readability|scrape|firecrawl|puppeteer|playwright|gmail|imap", re.I),
     "origin_check": re.compile(r"origin", re.I),
+    "validation": re.compile(r"\b(?:zod|valibot|yup|joi|pydantic|class-validator|express-validator|superstruct|ajv|typebox|arktype|marshmallow|cerberus|wtforms|FormRequest)\b|validates?\(", re.I),
+    "cookie_session": re.compile(r"express-session|cookie-session|iron-session|req\.session\b|request\.session\b|SESSION_COOKIE|res\.cookie\(|cookies\(\)\.set\(|set_cookie\(|setCookie\(", re.I),
+    "csrf": re.compile(r"csrf|xsrf|sameSite\s*[:=]\s*['\"]?strict|use server", re.I),
+    "headers_set": re.compile(r"Content-Security-Policy|helmet|securityHeaders|frame-ancestors|X-Frame-Options", re.I),
+    "logger": re.compile(r"\b(?:pino|winston|bunyan|@sentry|sentry_sdk|logtail|datadog|logging\.getLogger|structlog|loguru|axiom|logger\.)", re.I),
     "admin": re.compile(r"/admin\b|\badmin(?:Route|Page|Panel|Dashboard)\b|app/admin|pages/admin|routes/admin", re.I),
     "user_lookup_early_return": re.compile(r"(?:user not found|no user|User does not exist|email not found|invalid email)", re.I),
 }
@@ -194,6 +231,8 @@ HAS = {
 CLIENT_ENV_SECRET = re.compile(r"(?:process\.env|import\.meta\.env)\.(?!(?:NEXT_PUBLIC|VITE|PUBLIC)_SUPABASE_(?:ANON|PUBLISHABLE))\w*(?:SECRET|SERVICE_ROLE|PRIVATE)\w*")
 SQL_VIEW = re.compile(r"create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?", re.I)
 SQL_VIEW_FIX = re.compile(r"alter\s+view\s+(?:\"?public\"?\.)?\"?(\w+)\"?\s+set\s*\(\s*security_invoker", re.I)
+COOKIE_SET = re.compile(r"res\.cookie\(|cookies\(\)\.set\(|\.cookies\.set\(|setCookie\(|set_cookie\(|serialize\(\s*['\"]\w*(?:session|token|auth)", re.I)
+SERVER_FILE = re.compile(r"(?:^|/)(?:api|server|routes|controllers|actions|functions|handlers|views|backend|lib/server|app/api|pages/api|supabase/functions)(?:/|\.)|\.server\.|route\.(?:ts|js)$|server\.(?:ts|js|py)$|app\.py$|main\.py$|manage\.py$", re.I)
 SQL_CREATE = re.compile(r"create\s+table\s+(?:if\s+not\s+exists\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?", re.I)
 SQL_RLS = re.compile(r"alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?\s+enable\s+row\s+level\s+security", re.I)
 
@@ -251,6 +290,7 @@ def scan_repo(root, s):
     flags = {k: [] for k in HAS}
     sql_created, sql_rls = {}, set()
     sql_views, sql_view_fixed = {}, set()
+    server_files, manifests = [], []
     gitignore = ""
     gi = os.path.join(root, ".gitignore")
     if os.path.exists(gi):
@@ -276,6 +316,8 @@ def scan_repo(root, s):
         if ext == ".map" and is_client_path(rel):
             s.add(7, "Source map in a served folder", "low", rel,
                   "Lets anyone read your original source. Turn off production source maps or don't deploy them.", kind="confirmed")
+        if name in ("package.json", "requirements.txt", "pyproject.toml", "Gemfile", "composer.json", "go.mod", "Cargo.toml") and "node_modules" not in rel:
+            manifests.append(rel)
         if name == "Gemfile.lock":
             try:
                 lock = open(path, errors="ignore").read()
@@ -367,6 +409,18 @@ def scan_repo(root, s):
                     ln = text[:m.start()].count("\n") + 1
                     s.add(check, title, sev, f"{rel}:{ln}", note, lines[ln - 1].strip() if ln <= len(lines) else "")
 
+        # ---- B5: cookies set without HttpOnly/Secure/SameSite
+        if not client:
+            for m in COOKIE_SET.finditer(text):
+                window = text[m.start():m.start() + 400].lower()
+                miss = [f for f in ("httponly", "secure", "samesite") if f not in window]
+                if miss:
+                    ln = text[:m.start()].count("\n") + 1
+                    s.add(205, "Cookie set without " + "/".join(miss), "medium", f"{rel}:{ln}",
+                          "Session cookies need HttpOnly, Secure and SameSite=Lax (or Strict).", lines[ln - 1].strip() if ln <= len(lines) else "")
+        if not client and SERVER_FILE.search(rel) and re.search(r"\.(js|ts|mjs|cjs|py|rb|php|go)$", rel):
+            server_files.append(rel)
+
         # ---- check 9: SQL tables without RLS
         if ext == ".sql":
             for m in SQL_VIEW.finditer(text):
@@ -392,6 +446,25 @@ def scan_repo(root, s):
             s.add(9, f"View '{v}' skips RLS", "high", where,
                   "Views run with their creator's rights and bypass RLS. Add with (security_invoker = true) (Postgres 15+) or move it out of the exposed schema.",
                   kind="confirmed")
+
+    if server_files:
+        if not flags["validation"]:
+            s.add(203, "No server-side validation library found", "medium", server_files[0],
+                  "Validate every API input with a schema (zod, pydantic, etc.): type, length, range, required fields.")
+        sess = [f for f in flags["cookie_session"] if f in server_files or SERVER_FILE.search(f)]
+        if sess and not flags["csrf"]:
+            s.add(206, "Cookie sessions with no visible CSRF protection", "medium", sess[0],
+                  "Add the framework's CSRF protection or an Origin check on state-changing routes, plus SameSite cookies.")
+        if not flags["headers_set"]:
+            s.add(208, "No security headers configured in code", "low", server_files[0],
+                  "Set CSP, HSTS, X-Content-Type-Options, frame-ancestors and Referrer-Policy where the stack sets headers (or confirm the host does).")
+    if manifests:
+        s.add(210, "Run the dependency audit", "info", manifests[0],
+              "npm audit --omit=dev / pnpm audit --prod / pip-audit / bundle audit. The scanner can't check versions against advisories.")
+    auth_files = [f for f in flags["auth_route"] if f in server_files]
+    if auth_files and not flags["logger"]:
+        s.add(212, "Auth code with no logger or error tracker", "low", auth_files[0],
+              "Log failed logins, resets, admin actions and 403s (never secrets), and alert on spikes.")
 
     for f in [x["where"].split(":")[0] for x in s.findings if x["check"] == 111]:
         if f not in flags["origin_check"]:
@@ -437,22 +510,95 @@ def scan_repo(root, s):
                   "Add .env* (and !.env.example) to .gitignore before anyone creates one.", kind="confirmed")
 
 
+# ---------- git history (B11) ----------
+def scan_git_history(root, s, max_commits=3000, max_bytes=150_000_000):
+    if not os.path.isdir(os.path.join(root, ".git")):
+        return
+    try:
+        added = subprocess.run(["git", "-C", root, "log", "--all", "--diff-filter=A", "--name-only", "--pretty=format:%h"],
+                               capture_output=True, text=True, timeout=120).stdout
+    except Exception:
+        added = ""
+    commit = ""
+    tracked = git_tracked(root) or set()
+    for line in added.splitlines():
+        if re.fullmatch(r"[0-9a-f]{7,12}", line):
+            commit = line
+            continue
+        nm = os.path.basename(line)
+        if nm.startswith(".env") and not nm.endswith((".example", ".sample", ".template")) and line not in tracked:
+            s.add(211, ".env file in git history", "high", f"{line} (added in {commit})",
+                  "Deleted now, but every key in it is still readable in history. Rotate them all (leaked-key plan).", kind="confirmed")
+    try:
+        proc = subprocess.Popen(["git", "-C", root, "log", "--all", "-p", "--no-color", "--unified=0", "-n", str(max_commits),
+                                 "--pretty=format:@@COMMIT %h"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except Exception:
+        return
+    commit, path, read, seen = "", "", 0, set()
+    # keys still in the current files are already reported by check 3
+    current = {(f["evidence"], f["where"].rsplit(":", 1)[0]) for f in s.findings if f["check"] == 3}
+    for raw in proc.stdout:
+        read += len(raw)
+        if read > max_bytes:
+            s.add(211, "Git history scan stopped early", "info", root, "History is very large. Run gitleaks for a full scan.")
+            break
+        line = raw.decode("utf-8", "ignore")
+        if line.startswith("@@COMMIT "):
+            commit = line.split()[1]
+            continue
+        if line.startswith("+++ "):
+            path = line[6:].strip() if line.startswith("+++ b/") else ""
+            continue
+        if not line.startswith("+") or not path or any(f"/{d}/" in f"/{path}" for d in ("node_modules", "vendor", ".venv")):
+            continue
+        if path.endswith((".example", ".sample", ".template")):
+            continue
+        for title, rx, sev in SECRETS:
+            for m in re.finditer(rx, line):
+                key = (m.group(0), path)
+                if key in seen or (redact(m.group(0)), path) in current:
+                    continue
+                seen.add(key)
+                s.add(211, title + " in git history", "high" if sev == "high" else sev, f"{path} (commit {commit})",
+                      "Anyone with the repo can read old commits. Treat as leaked: follow the leaked-key plan, then consider gitleaks in CI.",
+                      redact(m.group(0)), "confirmed")
+    try:
+        proc.kill()
+    except Exception:
+        pass
+
+
 # ---------- live probe ----------
-def http(url, ctx, method="GET", limit=400_000):
-    req = urllib.request.Request(url, method=method, headers={"User-Agent": "mitchell-strategies-app-security-audit/1.0"})
+def _hdrs(h):
+    if not h:
+        return {}
+    d = dict(h)
+    try:
+        cookies = h.get_all("Set-Cookie") or []
+        if cookies:
+            d["Set-Cookie"] = "\n".join(cookies)
+    except Exception:
+        pass
+    return d
+
+
+def http(url, ctx, method="GET", limit=400_000, headers=None):
+    hd = {"User-Agent": "mitchell-strategies-app-security-audit/1.0"}
+    hd.update(headers or {})
+    req = urllib.request.Request(url, method=method, headers=hd)
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *a, **k):
             return None
     opener = urllib.request.build_opener(NoRedirect, urllib.request.HTTPSHandler(context=ctx))
     try:
         r = opener.open(req, timeout=15)
-        return r.status, dict(r.headers), r.read(limit).decode("utf-8", "ignore")
+        return r.status, _hdrs(r.headers), r.read(limit).decode("utf-8", "ignore")
     except urllib.error.HTTPError as e:
         try:
             body = e.read(limit).decode("utf-8", "ignore")
         except Exception:
             body = ""
-        return e.code, dict(e.headers or {}), body
+        return e.code, _hdrs(e.headers), body
     except Exception as e:
         return None, {}, str(e)
 
@@ -497,11 +643,41 @@ def probe(url, s):
 
     # security headers
     lh = {k.lower(): v for k, v in hdr.items()}
-    missing = [h for h in ("content-security-policy", "strict-transport-security", "x-content-type-options") if h not in lh]
+    if base.startswith("https://") and "strict-transport-security" not in lh:
+        s.add(204, "No Strict-Transport-Security header", "low", base, "Add HSTS so browsers never fall back to plain HTTP.", kind="confirmed")
+    if base.startswith("https://"):
+        hst, hh, _ = http("http://" + base[len("https://"):] + "/", ctx, limit=2000)
+        loc = {k.lower(): v for k, v in hh.items()}.get("location", "")
+        if hst == 200:
+            s.add(204, "HTTP is served without redirecting to HTTPS", "high", "http://" + base[8:],
+                  "Redirect every http:// request to https://.", kind="confirmed")
+        elif hst in (301, 302, 303, 307, 308) and not loc.startswith("https://"):
+            s.add(204, "HTTP redirects somewhere other than HTTPS", "medium", "http://" + base[8:], "Location: " + loc[:100], kind="confirmed")
+    for c in [x for x in lh.get("set-cookie", "").split("\n") if x.strip()]:
+        lc = c.lower()
+        miss = [f for f in ("httponly", "secure", "samesite") if f not in lc]
+        if miss:
+            s.add(205, "Live cookie without " + "/".join(miss), "medium", base, "Check whether this is a session cookie; if so, add the missing flags.",
+                  c.split(";")[0].split("=")[0] + "=****", "confirmed")
+    for path in ("/", "/api", "/api/health", "/api/user"):
+        cst, ch, _ = http(base + path, ctx, limit=2000, headers={"Origin": "https://evil.example"})
+        lch = {k.lower(): v for k, v in ch.items()}
+        acao, acac = lch.get("access-control-allow-origin", ""), lch.get("access-control-allow-credentials", "").lower() == "true"
+        if acao == "https://evil.example":
+            s.add(207, "CORS reflects any origin" + (" with credentials" if acac else ""), "high" if acac else "medium", base + path,
+                  "Allow-list your own domains only.", kind="confirmed")
+            break
+        elif acao == "*" and acac:
+            s.add(207, "CORS * with credentials", "high", base + path, "Never combine a wildcard origin with credentials.", kind="confirmed")
+            break
+    if re.search(r"Traceback \(most recent call last\)|at Object\.<anonymous>|node_modules/|SQLSTATE|Exception in thread|Stack trace:", rbody or ""):
+        s.add(209, "Stack trace shown on an error page", "medium", base + "/zz-not-a-real-page-7731",
+              "Show a generic error page; keep details in logs.", kind="confirmed")
+    missing = [h for h in ("content-security-policy", "x-content-type-options", "referrer-policy") if h not in lh]
     if "x-frame-options" not in lh and "frame-ancestors" not in lh.get("content-security-policy", ""):
         missing.append("x-frame-options / frame-ancestors")
     if missing:
-        s.add(0, "Missing security headers", "low", base, "Missing: " + ", ".join(missing) + ". CSP is the main XSS backstop.", kind="confirmed")
+        s.add(208, "Missing security headers", "low", base, "Missing: " + ", ".join(missing) + ". CSP is the main XSS backstop.", kind="confirmed")
 
     # scripts shipped to the browser: scan for secrets
     srcs = re.findall(r"<script[^>]+src=['\"]([^'\"]+)['\"]", home, re.I)
@@ -533,7 +709,7 @@ def probe(url, s):
             s.add(0, "Source maps referenced in production", "info", u, "Your original source may be readable. Fine if no secrets are in it.")
 
 
-SERVER_ONLY = {5, 8, 13, 16, 101, 104, 108, 109, 110, 112}
+SERVER_ONLY = {5, 8, 13, 16, 101, 104, 108, 109, 110, 112, 201, 202, 207, 209}
 PRESENCE = {11, 12, 103, 105, 106, 107, 111, 113}
 SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
@@ -547,6 +723,7 @@ def main():
     root = os.path.abspath(a.root)
     s = Scan()
     scan_repo(root, s)
+    scan_git_history(root, s)
     if a.url:
         probe(a.url, s)
     s.findings.sort(key=lambda f: (SEV_ORDER[f["severity"]], f["check"] or 99, f["where"]))
@@ -558,6 +735,11 @@ def main():
         fs = by_check[c]
         worst = fs[0]["severity"] if fs else "-"
         print(f"{c:>2}. {CHECKS[c]:<44} {len(fs):>3} leads  worst: {worst}")
+    print("\nBaseline (always):")
+    for c in range(201, 213):
+        fs = by_check[c]
+        worst = fs[0]["severity"] if fs else "-"
+        print(f"    {CHECKS[c]:<56} {len(fs):>3} leads  worst: {worst}")
     print("\nAdvanced tier (only matters if the app has the feature):")
     for c in range(101, 114):
         fs = by_check[c]
@@ -566,7 +748,7 @@ def main():
     print()
     for f in s.findings:
         if f["severity"] in ("critical", "high"):
-            lab = f"A{f['check'] - 100}" if f["check"] > 100 else f"#{f['check']}"
+            lab = f"B{f['check'] - 200}" if f["check"] > 200 else (f"A{f['check'] - 100}" if f["check"] > 100 else f"#{f['check']}")
             print(f"[{f['severity'].upper()}] {lab} {f['title']} @ {f['where']}")
             if f["evidence"]:
                 print(f"    {f['evidence']}")
