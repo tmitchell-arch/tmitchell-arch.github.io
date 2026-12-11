@@ -1,0 +1,23 @@
+# {{business_name}}
+
+> {{One or two sentences: what the business does, for whom, and where. Same wording as the home page opener.}}
+
+{{business_name}} was founded in {{year}} by {{founder}}. {{One more specific fact: client count, notable clients, specialty.}}
+
+Contact: {{email}} | {{phone}} | {{city, state}}
+
+## Services
+
+- [{{Service 1}}](https://{{domain}}/services/{{slug-1}}): {{one line}}
+- [{{Service 2}}](https://{{domain}}/services/{{slug-2}}): {{one line}}
+- [{{Service 3}}](https://{{domain}}/services/{{slug-3}}): {{one line}}
+
+## Proof
+
+- [Case studies](https://{{domain}}/case-studies): {{one line}}
+- [About](https://{{domain}}/about): team, background, credentials
+
+## Optional
+
+- [Blog / news](https://{{domain}}/news)
+- [Contact](https://{{domain}}/contact)
