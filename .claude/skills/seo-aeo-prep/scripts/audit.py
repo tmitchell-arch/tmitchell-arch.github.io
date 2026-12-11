@@ -37,6 +37,51 @@ def fetch(url):
         return None, str(e), url
 
 
+def head(url):
+    """Return (status, size_in_bytes or None). Falls back to GET when HEAD is refused."""
+    for method in ("HEAD", "GET"):
+        req = urllib.request.Request(url, headers={"User-Agent": UA}, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                size = r.headers.get("Content-Length")
+                if method == "GET" and size is None:
+                    size = len(r.read())
+                return r.status, int(size) if size else None
+        except urllib.error.HTTPError as e:
+            if method == "HEAD" and e.code in (403, 405, 501):
+                continue
+            return e.code, None
+        except Exception:
+            if method == "HEAD":
+                continue
+            return None, None
+    return None, None
+
+
+def slug_issues(path):
+    """Flag URL paths that are hard to read or share."""
+    out = []
+    path = urlparse(path).path if "://" in path else path
+    if not path or path == "/":
+        return out
+    if re.search(r"[A-Z]", path):
+        out.append("uppercase letters")
+    if "_" in path:
+        out.append("underscores (use hyphens)")
+    if re.search(r"%20| ", path):
+        out.append("spaces")
+    if re.search(r"\.(dc|php|aspx?)(\.html)?$|\s\d+\.html$|%20\d+\.html$", path, re.I):
+        out.append("tool or copy artifacts in the filename")
+    if len(path) > 75:
+        out.append(f"long ({len(path)} chars)")
+    if re.search(r"/\d{4}/\d{2}/|[?&]id=|/[0-9a-f]{12,}", path, re.I):
+        out.append("dates or IDs")
+    return out
+
+
+BIG_IMAGE = 300 * 1024
+
+
 class PageParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -161,6 +206,13 @@ def audit_page(label, html):
     if missing_alt:
         issues.append(f"{len(missing_alt)} of {len(p.imgs)} images have no `alt`.")
 
+    no_dims = [i for i in p.imgs if not (i.get("width") and i.get("height"))]
+    if no_dims:
+        issues.append(f"{len(no_dims)} images have no width/height (causes layout shift, hurts CLS).")
+    bad_slug = slug_issues(label)
+    if bad_slug:
+        issues.append("URL slug: " + ", ".join(bad_slug) + ".")
+
     og_missing = [k for k in ("og:title", "og:description", "og:image", "og:url", "og:type") if k not in m]
     if og_missing:
         issues.append("Open Graph missing: " + ", ".join(og_missing))
@@ -255,11 +307,95 @@ def crawl(start, max_pages):
     return pages
 
 
+def links_and_images(pages, is_url, args):
+    """Broken links and heavy images across all audited pages."""
+    links, imgs = {}, {}
+    local_root = args.target if os.path.isdir(args.target) else os.path.dirname(args.target)
+    for label, html in pages:
+        p = PageParser()
+        p.feed(html)
+        for href in p.links:
+            if href.startswith(("mailto:", "tel:", "javascript:", "#", "data:")) or "{{" in href or "${" in href:
+                continue
+            links.setdefault(resolve(label, href, is_url, local_root), label)
+        for i in p.imgs:
+            src = i.get("src", "")
+            if src and not src.startswith("data:") and "{{" not in src and "${" not in src:
+                imgs.setdefault(resolve(label, src, is_url, local_root), label)
+
+    broken, big, checked = [], [], 0
+    host = urlparse(pages[0][0]).netloc if (is_url and pages) else None
+
+    def check(target):
+        if is_url:
+            return head(target)
+        if "://" in target:
+            return (None, None) if not args.external else head(target)
+        path = target.split("?")[0]
+        if os.path.isdir(path):
+            path = os.path.join(path, "index.html")
+        return (200, os.path.getsize(path)) if os.path.exists(path) else (404, None)
+
+    for target, src in links.items():
+        external = ("://" in target) and (urlparse(target).netloc != host)
+        if external and not args.external:
+            continue
+        if checked >= args.max_checks:
+            break
+        checked += 1
+        status, _ = check(target)
+        if status is None and not is_url and "://" in target:
+            continue
+        if status is None or status >= 400:
+            broken.append((target, src, status))
+    for target, src in imgs.items():
+        if checked >= args.max_checks:
+            break
+        if not is_url and "://" in target and not args.external:
+            continue
+        checked += 1
+        status, size = check(target)
+        if status is None or status >= 400:
+            broken.append((target, src, status))
+        elif size and size > BIG_IMAGE:
+            big.append((size, target, src))
+
+    out = ["## Links and images", "",
+           f"Checked {checked} unique links and images"
+           + ("" if args.external else " (internal links only; add --external for other sites)") + ".", ""]
+    if broken:
+        out.append(f"**Broken ({len(broken)})**")
+        out += [f"- [ ] `{t}` (status {st}) linked from {src}" for t, src, st in broken[:50]]
+        out.append("")
+    else:
+        out += ["- No broken links or images found.", ""]
+    if big:
+        big.sort(reverse=True)
+        out.append(f"**Images over {BIG_IMAGE // 1024} KB ({len(big)})**. Resize to display size and convert to WebP or AVIF.")
+        out += [f"- [ ] {sz // 1024} KB `{t}` on {src}" for sz, t, src in big[:25]]
+        out.append("")
+    if checked >= args.max_checks:
+        out += [f"Stopped at --max-checks {args.max_checks}. Raise it to check the rest.", ""]
+    return out
+
+
+def resolve(page, ref, is_url, local_root="."):
+    ref = ref.split("#")[0]
+    if is_url or "://" in ref or ref.startswith("//"):
+        return urljoin(page, ref)
+    from urllib.parse import unquote
+    if ref.startswith("/"):
+        return os.path.join(local_root, unquote(ref.lstrip("/")))
+    return os.path.normpath(os.path.join(os.path.dirname(page), unquote(ref)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("target")
     ap.add_argument("--base", help="Live base URL, to check robots/sitemap/llms.txt for local audits")
     ap.add_argument("--max-pages", type=int, default=25)
+    ap.add_argument("--external", action="store_true", help="Also check links to other sites")
+    ap.add_argument("--max-checks", type=int, default=300, help="Cap on links and images checked")
     args = ap.parse_args()
 
     out = ["# SEO + AEO audit", ""]
@@ -286,6 +422,12 @@ def main():
         out.append("- 404 page returns 404." if s4 == 404 else f"- [ ] Missing page returns status {s4}, should be 404.")
         if root.startswith("http://"):
             out.append("- [ ] Site is not on HTTPS.")
+        else:
+            s5, _, final = fetch("http://" + urlparse(root).netloc + "/")
+            if final.startswith("https://"):
+                out.append("- HTTP redirects to HTTPS.")
+            else:
+                out.append(f"- [ ] http:// does not redirect to https:// (status {s5}).")
         out.append("")
 
     if is_url:
@@ -314,6 +456,8 @@ def main():
             titles.setdefault(p.title, []).append(label)
         if p.meta.get("description"):
             descs.setdefault(p.meta["description"], []).append(label)
+
+    out += links_and_images(pages, is_url, args)
 
     dup = [(t, ls) for t, ls in titles.items() if len(ls) > 1]
     dupd = [(t, ls) for t, ls in descs.items() if len(ls) > 1]
