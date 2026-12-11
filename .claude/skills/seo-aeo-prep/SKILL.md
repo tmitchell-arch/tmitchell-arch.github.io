@@ -1,6 +1,6 @@
 ---
 name: seo-aeo-prep
-description: Prepares a website to rank in Google and get cited by AI answer engines (ChatGPT, Perplexity, Gemini, Google AI Overviews, Copilot, Claude). Audits a live URL or local HTML, fixes titles, meta descriptions, canonicals, headings, alt text, Open Graph, robots.txt, sitemap, llms.txt and JSON-LD schema, rewrites key content so AI can quote it, and hands back a setup checklist for Google Search Console, GA4, Google Business Profile and Bing Webmaster Tools. Use for any SEO, AEO, GEO, "AI search", schema, meta tag, sitemap, Search Console, Analytics or Business Profile request, for the agency site or a client site, on static HTML or Webflow, even if the user just says "make this site rank" or "get this site ready to launch".
+description: Prepares a website to rank in Google and get cited by AI answer engines (ChatGPT, Perplexity, Gemini, Google AI Overviews, Copilot, Claude). Audits a live URL or local HTML, fixes titles, meta descriptions, canonicals, headings, alt text, Open Graph, robots.txt, sitemap, llms.txt and JSON-LD schema, rewrites key content so AI can quote it, checks broken links, heavy images, HTTPS and URL slugs, turns a Search Console query export into a plan for new pages, builds a backlink plan, and hands back a setup checklist for Google Search Console, GA4, Google Business Profile and Bing Webmaster Tools. Use for any SEO, AEO, GEO, "AI search", schema, meta tag, sitemap, Search Console, Analytics, Business Profile, backlink, content plan or "what should I write" request, for the agency site or a client site, on static HTML or Webflow, even if the user just says "make this site rank" or "get this site ready to launch".
 ---
 
 # SEO + AEO site prep
@@ -21,7 +21,9 @@ Fill `templates/intake.md` with the client before touching code. Schema and Busi
 python3 .claude/skills/seo-aeo-prep/scripts/audit.py https://example.com            # live site, crawls up to 25 pages
 python3 .claude/skills/seo-aeo-prep/scripts/audit.py path/to/site/ --base https://example.com   # local HTML
 ```
-It prints a markdown report: site-level files (robots.txt, sitemap, llms.txt, AI crawler access) and per-page issues. Save it as `seo-audit-before.md` next to the site.
+It prints a markdown report: site-level files (robots.txt, sitemap, llms.txt, AI crawler access, HTTP to HTTPS redirect), per-page issues (tags, headings, alt text, image dimensions, URL slugs), broken links and images, and images over 300 KB. Add `--external` to also check links to other sites. Save it as `seo-audit-before.md` next to the site.
+
+Also run pagespeed.web.dev on the home page and one service page, mobile. The script can't measure Core Web Vitals or how the layout looks on a phone.
 
 ### 3. Fix on-page basics (every page)
 Read `references/checklist.md` for the exact rules. The short version:
@@ -33,6 +35,11 @@ Read `references/checklist.md` for the exact rules. The short version:
 - Open Graph and Twitter card tags with a 1200x630 image.
 - Descriptive internal links ("our web design services", not "click here").
 - No `noindex` on pages that should rank. Prototype and staging pages should have `noindex`.
+- Fix every broken link from the audit: update the link, or 301 redirect the dead URL to the right page.
+- Images: resize to the size they display at, convert to WebP or AVIF, keep under 200 KB (hero under 300 KB). Set `width` and `height`. `loading="lazy"` below the fold, never on the hero.
+- Mobile: check at 375 px wide. No sideways scroll, tap targets at least 44 px, body text at least 16 px.
+- Clean slugs: lowercase, hyphens, short. When you rename a live URL, add a 301 redirect from the old one.
+- HTTPS: if http:// doesn't redirect, turn on "force HTTPS" at the host (GitHub Pages: Settings > Pages > Enforce HTTPS; Webflow: SSL is on by default; check the site settings if the audit flags it).
 
 ### 4. Site-level files
 - `robots.txt` from `templates/robots.txt`. Allow search and AI crawlers, point to the sitemap.
@@ -60,7 +67,17 @@ Read `references/aeo.md`. On the home, about and each service page:
 
 Edit copy only when the user asked for copy changes. Otherwise list suggested rewrites in the report.
 
-### 7. Account setup hand-off
+### 7. Content plan: what to write next
+Read `references/content-plan.md`. If the site has 3+ weeks of Search Console data, have the user export queries (Performance > Search results > filter Query by Custom (regex) > Export) and run:
+```bash
+python3 .claude/skills/seo-aeo-prep/scripts/gsc_queries.py export.zip --brand "client name"
+```
+Group the queries into topics, sort by impressions, mark quick wins (position 5 to 20), and outline the top 1 to 3 pages. New site with no data: build the same plan from the intake questions instead.
+
+### 8. Backlink plan
+Read `references/backlinks.md`. Build a 10 to 20 target list for this client in four tiers (listings, relationships, earned, reclaimed) with a 90-day sequence. Only list targets with a real reason to link.
+
+### 9. Account setup hand-off
 These need the owner's Google login, so you can't do them. Generate the steps from `references/google-setup.md` with the client's details filled in:
 - Google Search Console (verify by DNS, submit sitemap).
 - GA4 (install tag, mark key events like form submits).
@@ -69,11 +86,12 @@ These need the owner's Google login, so you can't do them. Generate the steps fr
 
 If the user gives you a GA4 measurement ID or a Search Console verification meta tag, install it.
 
-### 8. Report
+### 10. Report
 Re-run the audit, save `seo-audit-after.md`, and give the user:
 - What you changed, by file.
 - What's still open and why (missing facts, needs a login, needs copy approval).
-- The hand-off checklist from step 7.
+- The content plan (step 7) and backlink plan (step 8).
+- The hand-off checklist from step 9.
 - How to check progress in 2 to 4 weeks: Search Console coverage and queries, GA4 traffic from AI referrers (chatgpt.com, perplexity.ai, copilot.microsoft.com, gemini.google.com), and asking the AI engines directly about the business.
 
 ## Platform notes
