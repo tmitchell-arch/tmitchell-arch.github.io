@@ -63,6 +63,36 @@ CHECKS = {
     210: "B10 Dependencies",
     211: "B11 Secrets in git history",
     212: "B12 Logging and alerts",
+    # Reliability: real-world network and failure tests. Shown as R1..R11.
+    301: "R1 Wi-Fi to data, or offline",
+    302: "R2 Slow 3G",
+    303: "R3 Blocked API (hotel Wi-Fi)",
+    304: "R4 API takes 30 seconds (timeouts)",
+    305: "R5 AI provider down",
+    306: "R6 Same request twice (double charge)",
+    307: "R7 Login expires mid-session",
+    308: "R8 Image never loads",
+    309: "R9 Server error shows nothing",
+    310: "R10 Link to a deleted item",
+    311: "R11 Losing signal right after paying",
+    # Legal and compliance: a checklist, not legal advice. Shown as L1..L17.
+    401: "L1 Privacy policy matches the code",
+    402: "L2 Trackers before consent",
+    403: "L3 Deletion deletes every copy",
+    404: "L4 Sensitive data and breach plan",
+    405: "L5 Kids and age checks",
+    406: "L6 Subscriptions, trials and cancel",
+    407: "L7 Claims match reality",
+    408: "L8 Reviews and testimonials",
+    409: "L9 Chatbot guardrails",
+    410: "L10 Faces, voices, fingerprints",
+    411: "L11 Recording consent",
+    412: "L12 Training on user content",
+    413: "L13 Rights to AI/RAG content",
+    414: "L14 Text messages (TCPA)",
+    415: "L15 Marketing email (CAN-SPAM)",
+    416: "L16 DMCA agent for uploads",
+    417: "L17 Accessibility",
 }
 
 SKIP_DIRS = {
@@ -205,6 +235,33 @@ P = [
     (212, "Secret written to logs", r"console\.(?:log|info|debug|warn)\([^)\n]*\b(?:password|passwd|secret|apiKey|api_key|accessToken|refreshToken|authorization|cardNumber)\w*|logger?\.\w+\([^)\n]*\b(?:password|secret|api_key|apiKey)\w*", "medium",
      "Never log passwords, tokens or keys."),
 ]
+P += [
+    # ---- Reliability (line level)
+    (304, "Python HTTP call with no timeout", r"\brequests\.(?:get|post|put|patch|delete|request)\((?![^\n]*\btimeout\b)", "medium",
+     "requests waits forever by default. Add timeout=10 (or whatever fits) and handle the error."),
+    # ---- Legal (line level)
+    (407, "Claim that may not match reality", r"\b(?:HIPAA|SOC ?2|GDPR|ADA|WCAG|PCI)[ -]compliant\b|\b(?:bank|military)[- ]grade\b|100% (?:secure|accurate|private|safe)|\bunhackable\b|replaces? (?:a |your )?(?:lawyer|attorney|doctor|therapist|accountant)|\b(?:robot|AI) lawyer\b|guaranteed (?:results|approval|returns|income)", "medium",
+     "Every claim needs proof you can show. The FTC fined DoNotPay and accessiBe for claims like this."),
+    (417, "Accessibility overlay widget", r"accessibe|acsbapp|userway|audioeye|equalweb|maxaccess|accessibility-widget", "medium",
+     "Overlays don't make a site accessible and have been named in lawsuits. Fix the real markup instead."),
+    (417, "Image with no alt text", r"<img\s(?![^>]*\balt\s*=)[^>]*>", "low",
+     "Add alt text (alt=\"\" for decorative images). Screen readers need it."),
+    # ---- Legal (presence: once per file)
+    (408, "Reviews or testimonials shown", r"testimonials?\b|\breviews\s*[:=]\s*\[|\u2605\u2605\u2605\u2605\u2605|\b5[- ]star\b|trustpilot", "low",
+     "Every review must be from a real customer, not paid for or AI-written, and not cherry-picked to hide bad ones (FTC rule, up to $53,088 each)."),
+    (409, "Chatbot found", r"useChat\(|\bchat ?bot\b(?![\w-]*\.(?:png|jpe?g|svg|webp|gif|avif))|ChatWidget|ChatWindow|ChatInterface|/api/chat\b|role\s*:\s*['\"]assistant['\"]", "medium",
+     "Check: it says it's AI, it can't promise refunds or policy (Air Canada lost), it handles self-harm messages (988), and it stays in scope."),
+    (410, "Face, voice or fingerprint processing", r"face-api|faceapi|@mediapipe/face|face_recognition|FaceDetector|rekognition|deepface|voiceprint|speaker[_-]?(?:id|verification)|faceLandmark|webauthn-biometric|FaceMesh", "high",
+     "Biometric laws (Illinois BIPA, Texas CUBI, GDPR) need written consent, a retention policy and deletion. BIPA is $1,000-$5,000 per person."),
+    (411, "Audio recording or transcription", r"getUserMedia\(\s*\{[^}]*audio|MediaRecorder|\bwhisper\b|transcri(?:be|ption)|deepgram|assemblyai|recordCall|record:\s*true", "medium",
+     "Get consent from everyone recorded. California and other all-party states need every person to agree."),
+    (412, "Model training or fine-tuning", r"fine[_-]?tun(?:e|ing)|fineTuning|training_file|trainingData|train_on_user", "medium",
+     "Don't train on user content unless the privacy policy says so and users agreed. Let them opt out."),
+    (413, "RAG or vector index", r"embeddings\.create|pgvector|\bvector\(\d+\)|pinecone|weaviate|chromadb|qdrant|match_documents|similarity_search", "low",
+     "Make sure you have the rights to every document you index, and that one user's documents can't show up in another user's answers."),
+    (414, "Text messages sent", r"\btwilio\b|@vonage|\bnexmo\b|messagebird|\bplivo\b|textmagic|PhoneNumber\s*:|sendSms|send_sms", "medium",
+     "TCPA: written consent before marketing texts, honor STOP right away, no texts 9pm-8am local. $500-$1,500 per text."),
+]
 P = [(c, t, re.compile(r, re.I if c not in (3,) else 0), s, n) for c, t, r, s, n in P]
 
 # Repo-level "is this feature present / is a guard present" markers.
@@ -225,6 +282,26 @@ HAS = {
     "headers_set": re.compile(r"Content-Security-Policy|helmet|securityHeaders|frame-ancestors|X-Frame-Options", re.I),
     "logger": re.compile(r"\b(?:pino|winston|bunyan|@sentry|sentry_sdk|logtail|datadog|logging\.getLogger|structlog|loguru|axiom|logger\.)", re.I),
     "admin": re.compile(r"/admin\b|\badmin(?:Route|Page|Panel|Dashboard)\b|app/admin|pages/admin|routes/admin", re.I),
+    "signup": re.compile(r"signUp\(|createUserWithEmailAndPassword|auth\.sign_up|registerUser|create_user\(|/api/(?:auth/)?(?:signup|sign-up|register)\b|UserCreationForm|devise_for"),
+    "privacy": re.compile(r"/privacy|privacy[- ]policy", re.I),
+    "delete_account": re.compile(r"deleteUser|delete_user|deleteAccount|delete_account|delete-account|close.?account|auth\.admin\.deleteUser", re.I),
+    "age": re.compile(r"\bage\b|birth|\bdob\b|birthday|ageGate|age_gate|13 or older|18 or older|minimum age", re.I),
+    "tracker": re.compile(r"gtag\(|googletagmanager|google-analytics\.com|\bfbq\(|connect\.facebook\.net|hotjar|clarity\.ms|posthog|mixpanel|segment\.(?:com|io)|analytics\.tiktok|ttq\.|snap\.licdn|\bheap\.|fullstory|logrocket", re.I),
+    "consent": re.compile(r"cookieconsent|cookie-consent|onetrust|cookiebot|klaro|usercentrics|termly|iubenda|consent_mode|gtag\(\s*['\"]consent|cookieyes|osano", re.I),
+    "subscription": re.compile(r"trial_period_days|trial_end|mode\s*[:=]\s*['\"]subscription|subscriptions\.create|Subscription\.create|recurring\s*:|free trial", re.I),
+    "cancel_sub": re.compile(r"billingPortal|billing_portal|cancel_at_period_end|subscriptions\.(?:cancel|del|update)|Subscription\.(?:delete|cancel|modify)|cancelSubscription|cancel_subscription", re.I),
+    "email_send": re.compile(r"from\s+['\"]resend['\"]|new Resend\(|@sendgrid|sendgrid\.|nodemailer|postmark\.|from postmark|mailgun\.|client-ses|SendEmailCommand|@mailchimp|@getbrevo|loops\.so|send_mail\(|ActionMailer"),
+    "unsubscribe": re.compile(r"unsubscribe|List-Unsubscribe", re.I),
+    "dmca": re.compile(r"dmca|copyright agent|copyright infringement", re.I),
+    "react": re.compile(r"from\s+['\"]react['\"]|require\(['\"]react['\"]\)", re.I),
+    "error_boundary": re.compile(r"ErrorBoundary|componentDidCatch|getDerivedStateFromError|react-error-boundary", re.I),
+    "client_fetch": re.compile(r"\bfetch\(|axios|useQuery|useSWR|supabase\.from", re.I),
+    "offline": re.compile(r"navigator\.onLine|['\"]offline['\"]|useNetwork|NetInfo|serviceWorker|workbox|onlineManager", re.I),
+    "remote_img": re.compile(r"<img[^>]+src=\{?\s*['\"`]https?://", re.I),
+    "img_fallback": re.compile(r"onError|onerror|fallbackSrc|placeholder=", re.I),
+    "checkout": re.compile(r"checkout\.sessions\.create|checkout\.Session\.create|success_url|paymentIntents\.create|PaymentIntent\.create", re.I),
+    "webhook": re.compile(r"constructEvent|construct_event|stripe-signature|webhooks\.construct", re.I),
+    "webhook_dedupe": re.compile(r"event\.id\b|event\[['\"]id['\"]\]|processed_events|webhook_events|stripe_events|idempotenc", re.I),
     "user_lookup_early_return": re.compile(r"(?:user not found|no user|User does not exist|email not found|invalid email)", re.I),
 }
 
@@ -234,6 +311,14 @@ SQL_VIEW_FIX = re.compile(r"alter\s+view\s+(?:\"?public\"?\.)?\"?(\w+)\"?\s+set\
 COOKIE_SET = re.compile(r"res\.cookie\(|cookies\(\)\.set\(|\.cookies\.set\(|setCookie\(|set_cookie\(|serialize\(\s*['\"]\w*(?:session|token|auth)", re.I)
 SERVER_FILE = re.compile(r"(?:^|/)(?:api|server|routes|controllers|actions|functions|handlers|views|backend|lib/server|app/api|pages/api|supabase/functions)(?:/|\.)|\.server\.|route\.(?:ts|js)$|server\.(?:ts|js|py)$|app\.py$|main\.py$|manage\.py$", re.I)
 SQL_CREATE = re.compile(r"create\s+table\s+(?:if\s+not\s+exists\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?", re.I)
+LIMIT_COL = re.compile(r"^\s*\"?(credits|credit_balance|usage_count|usage|quota|plan|tier|balance|is_pro|is_premium|messages_used|tokens_used|requests_used|generations_used|role|is_admin|subscription_status)\"?\s+\w", re.I | re.M)
+SENSITIVE_COL = re.compile(r"^\s*\"?(ssn|social_security\w*|passport\w*|drivers?_licen[cs]e\w*|diagnosis|medical\w*|health\w*|date_of_birth|dob|card_number|bank_account\w*|tax_id)\"?\s+\w", re.I | re.M)
+SQL_UPDATE_POLICY = re.compile(r"create\s+policy\s+(?:\"[^\"]*\"|\w+)\s+on\s+(?:\"?public\"?\.)?\"?(\w+)\"?\s+(?:as\s+\w+\s+)?for\s+(update|all)\b", re.I)
+SQL_COL_GRANT = re.compile(r"grant\s+update\s*\([^)]*\)\s+on\s+(?:table\s+)?(?:\"?public\"?\.)?\"?(\w+)", re.I)
+LLM_CALL = re.compile(r"\b(?:messages\.create|chat\.completions\.create|responses\.create|generateText|streamText|generateObject|generateContent|invoke\()", re.I)
+USAGE_BUMP = re.compile(r"\b(?:credits|usage\w*|quota|tokens_used|messages_used|generations_used)\b\s*(?:[-+]=|:\s*[\w.]+\s*[-+]\s*1|=\s*[\w.]+\s*[-+]\s*1)|\.(?:increment|decrement)\(|rpc\(\s*['\"]\w*(?:decrement|increment|consume|deduct|use_credit)", re.I)
+EXTERNAL_CALL = re.compile(r"\bfetch\(\s*[`'\"]https?://|axios\.(?:get|post|put|request)\(|\bnew (?:OpenAI|Anthropic)\(|httpx\.", re.I)
+STRIPE_CREATE = re.compile(r"stripe\.(?:paymentIntents|charges|subscriptions|refunds|checkout\.sessions|invoices|transfers|payouts)\.create\(|stripe\.(?:PaymentIntent|Charge|Subscription|Refund|Transfer|Payout)\.create\(|stripe\.checkout\.Session\.create\(")
 SQL_RLS = re.compile(r"alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?\s+enable\s+row\s+level\s+security", re.I)
 
 
@@ -291,6 +376,7 @@ def scan_repo(root, s):
     sql_created, sql_rls = {}, set()
     sql_views, sql_view_fixed = {}, set()
     server_files, manifests = [], []
+    sql_limit_cols, sql_update_pol, sql_col_grant = {}, {}, set()
     gitignore = ""
     gi = os.path.join(root, ".gitignore")
     if os.path.exists(gi):
@@ -313,6 +399,13 @@ def scan_repo(root, s):
             if tracked is None or rel in tracked:
                 s.add(0, "Junk/backup file in repo", "low", rel, "Delete it and add to .gitignore; it can leak file names or data.", kind="confirmed")
 
+        low_rel = rel.lower()
+        if "privacy" in low_rel:
+            flags["privacy"].append(rel)
+        if "dmca" in low_rel or "copyright" in low_rel:
+            flags["dmca"].append(rel)
+        if re.search(r"(?:^|/)(?:error|global-error)\.(?:tsx|jsx|js|ts)$|\+error\.svelte$", low_rel):
+            flags["error_boundary"].append(rel)
         if ext == ".map" and is_client_path(rel):
             s.add(7, "Source map in a served folder", "low", rel,
                   "Lets anyone read your original source. Turn off production source maps or don't deploy them.", kind="confirmed")
@@ -421,6 +514,56 @@ def scan_repo(root, s):
         if not client and SERVER_FILE.search(rel) and re.search(r"\.(js|ts|mjs|cjs|py|rb|php|go)$", rel):
             server_files.append(rel)
 
+        # ---- Reliability checks in code files
+        if re.search(r"\.(js|jsx|ts|tsx|mjs|cjs|py|rb|php|go)$", rel):
+            def _ln(pos):
+                return text[:pos].count("\n") + 1
+            def _ev(ln):
+                return lines[ln - 1].strip() if ln <= len(lines) else ""
+            # R4: outside calls with no timeout anywhere in the file
+            if not client:
+                m = EXTERNAL_CALL.search(text)
+                if m and not re.search(r"timeout|AbortSignal|signal\s*:|maxDuration|maxRetries", text, re.I):
+                    ln = _ln(m.start())
+                    s.add(304, "Outside API call with no timeout", "medium", f"{rel}:{ln}",
+                          "If this API hangs, your request hangs too. Add a timeout (AbortSignal.timeout(10000), timeout=10) and show the user a retry.", _ev(ln))
+            # R5: AI call with no error handling, or usage counted before the call
+            m = LLM_CALL.search(text)
+            if m:
+                ln = _ln(m.start())
+                if not re.search(r"\btry\b|\.catch\(|\bexcept\b|\brescue\b|onError", text):
+                    s.add(305, "AI call with no error handling", "medium", f"{rel}:{ln}",
+                          "When the AI provider is down this throws and the user sees nothing. Catch it, show a friendly message, maybe fall back to another model.", _ev(ln))
+                u = USAGE_BUMP.search(text)
+                if u and u.start() < m.start():
+                    uln = _ln(u.start())
+                    s.add(305, "Usage counted before the AI call succeeds", "medium", f"{rel}:{uln}",
+                          "If the call fails the user still loses a credit. Count usage only after a successful response.", _ev(uln))
+            # R6: Stripe create calls with no idempotency key
+            if not client:
+                for m in STRIPE_CREATE.finditer(text):
+                    if not re.search(r"idempotency", text[m.start():m.start() + 900], re.I):
+                        ln = _ln(m.start())
+                        s.add(306, "Stripe call with no idempotency key", "medium", f"{rel}:{ln}",
+                              "A retry or double click can charge twice. Pass an idempotencyKey tied to the order or attempt.", _ev(ln))
+
+        # ---- SQL: user-editable usage limits (check 8) and sensitive columns (L4)
+        if ext == ".sql":
+            for m in SQL_CREATE.finditer(text):
+                body = text[m.end():m.end() + 6000].split(";")[0]
+                cols = sorted({c.lower() for c in LIMIT_COL.findall(body)})
+                if cols:
+                    sql_limit_cols.setdefault(m.group(1).lower(), (cols, f"{rel}:{text[:m.start()].count(chr(10)) + 1}"))
+                sens = sorted({c.lower() for c in SENSITIVE_COL.findall(body)})
+                if sens:
+                    s.add(404, f"Sensitive data stored in '{m.group(1)}': {', '.join(sens)}", "medium",
+                          f"{rel}:{text[:m.start()].count(chr(10)) + 1}",
+                          "Encrypt it, limit who can read it, keep it only as long as you need, and have a breach plan.", kind="confirmed")
+            for m in SQL_UPDATE_POLICY.finditer(text):
+                sql_update_pol.setdefault(m.group(1).lower(), f"{rel}:{text[:m.start()].count(chr(10)) + 1}")
+            for m in SQL_COL_GRANT.finditer(text):
+                sql_col_grant.add(m.group(1).lower())
+
         # ---- check 9: SQL tables without RLS
         if ext == ".sql":
             for m in SQL_VIEW.finditer(text):
@@ -503,6 +646,68 @@ def scan_repo(root, s):
     if flags["user_lookup_early_return"]:
         s.add(16, "Distinct 'user not found' message", "medium", flags["user_lookup_early_return"][0],
               "Use one generic error and a dummy hash compare so timing and text don't reveal which emails exist.")
+
+    # ---- check 8: usage limits users can edit themselves
+    for t, where in sql_update_pol.items():
+        if t in sql_limit_cols and t not in sql_col_grant:
+            cols, _ = sql_limit_cols[t]
+            s.add(8, f"Users may be able to edit their own {', '.join(cols)} on '{t}'", "high", where,
+                  "An update policy on a table that holds limits or plan lets users raise them from the browser console. "
+                  "Move these columns to a table only the server writes, or use column grants.", kind="confirmed")
+
+    # ---- Reliability, repo level
+    is_app = bool(server_files or flags["hosted_auth"] or flags["signup"])
+    if is_app and flags["react"] and not flags["error_boundary"]:
+        s.add(309, "React app with no error boundary", "medium", flags["react"][0],
+              "One crash shows a blank white screen. Add an error boundary (or error.tsx in Next.js) with a retry button.")
+    if is_app and flags["client_fetch"] and not flags["offline"]:
+        s.add(301, "No offline or flaky-network handling found", "low", flags["client_fetch"][0],
+              "Test with DevTools offline and slow 3G. Show a clear message, keep what the user typed, and retry when back online.")
+    if is_app and flags["remote_img"] and not flags["img_fallback"]:
+        s.add(308, "Remote images with no fallback", "low", flags["remote_img"][0],
+              "Block the image host in DevTools. Layout should hold and show a placeholder, not a broken icon.")
+    if flags["checkout"] and not flags["webhook"]:
+        s.add(311, "Payments with no Stripe webhook found", "high", flags["checkout"][0],
+              "If the order is created on the success page, losing signal after paying means paid with no order. Create orders from a verified webhook.")
+    if flags["webhook"] and not flags["webhook_dedupe"]:
+        s.add(306, "Webhook doesn't record event IDs", "medium", flags["webhook"][0],
+              "Stripe retries webhooks. Store each event.id and skip ones you've already handled, or you'll fulfil orders twice.")
+
+    # ---- Legal, repo level (checklist, not legal advice)
+    if flags["signup"] and not flags["privacy"]:
+        s.add(401, "Signup found but no privacy policy", "high", flags["signup"][0],
+              "Apps that collect personal data need a privacy policy that matches what the code actually collects and shares.")
+    elif flags["tracker"] and not flags["privacy"]:
+        s.add(401, "Trackers found but no privacy policy", "medium", flags["tracker"][0],
+              "Analytics and pixels collect personal data. Add a privacy policy that lists them.")
+    if flags["tracker"]:
+        if flags["consent"]:
+            s.add(402, "Trackers with a consent tool", "info", flags["tracker"][0],
+                  "Confirm in DevTools > Network that no tracker request fires before the user accepts.")
+        else:
+            for f in flags["tracker"][:5]:
+                s.add(402, "Tracker loads with no consent tool", "high", f,
+                      "Pixels firing before consent have drawn CIPA and VPPA suits. Load them only after the user accepts, and honor Global Privacy Control.")
+    if flags["signup"] and not flags["delete_account"]:
+        s.add(403, "No account deletion found", "medium", flags["signup"][0],
+              "Users must be able to delete their account, and it must delete every copy: database, storage, backups policy, analytics, email lists, AI vendors.")
+    if flags["signup"] and not flags["age"]:
+        s.add(405, "Signup with no age question", "low", flags["signup"][0],
+              "If kids under 13 could use it, COPPA applies ($53,088 per violation). Add an age gate or say in the terms who it's for.")
+    if flags["subscription"]:
+        if flags["cancel_sub"]:
+            s.add(406, "Subscriptions or trials found", "info", flags["subscription"][0],
+                  "Check: price and renewal shown before payment, a reminder before a trial converts, and cancel online as easily as signing up.")
+        else:
+            s.add(406, "Subscriptions with no visible cancel path", "high", flags["subscription"][0],
+                  "ROSCA and state laws require online cancel as easy as signup. Add a cancel button or the Stripe customer portal.")
+    if flags["email_send"] and not flags["unsubscribe"]:
+        s.add(415, "Email sending with no unsubscribe found", "medium", flags["email_send"][0],
+              "Marketing emails need a working unsubscribe link and your postal address (CAN-SPAM, up to $53,088 per email). Transactional emails are exempt.")
+    up = [f["where"].split(":")[0] for f in s.findings if f["check"] == 12]
+    if up and not flags["dmca"]:
+        s.add(416, "Uploads with no DMCA or copyright page", "low", up[0],
+              "If other users can see uploads, register a DMCA agent with the Copyright Office ($6) and add a takedown page.")
 
     if tracked is not None and (tracked or os.path.isdir(os.path.join(root, ".git"))):
         if not re.search(r"^\s*\.env", gitignore, re.M):
@@ -710,7 +915,7 @@ def probe(url, s):
 
 
 SERVER_ONLY = {5, 8, 13, 16, 101, 104, 108, 109, 110, 112, 201, 202, 207, 209}
-PRESENCE = {11, 12, 103, 105, 106, 107, 111, 113}
+PRESENCE = {11, 12, 103, 105, 106, 107, 111, 113, 408, 409, 410, 411, 412, 413, 414}
 SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
 
@@ -745,10 +950,22 @@ def main():
         fs = by_check[c]
         worst = fs[0]["severity"] if fs else "-"
         print(f"    {CHECKS[c]:<56} {len(fs):>3} leads  worst: {worst}")
+    print("\nReliability (apps with users and network calls):")
+    for c in range(301, 312):
+        fs = by_check[c]
+        worst = fs[0]["severity"] if fs else "-"
+        print(f"    {CHECKS[c]:<56} {len(fs):>3} leads  worst: {worst}")
+    print("\nLegal and compliance (a checklist, not legal advice):")
+    for c in range(401, 418):
+        fs = by_check[c]
+        worst = fs[0]["severity"] if fs else "-"
+        print(f"    {CHECKS[c]:<56} {len(fs):>3} leads  worst: {worst}")
     print()
     for f in s.findings:
         if f["severity"] in ("critical", "high"):
-            lab = f"B{f['check'] - 200}" if f["check"] > 200 else (f"A{f['check'] - 100}" if f["check"] > 100 else f"#{f['check']}")
+            c = f["check"]
+            lab = (f"L{c - 400}" if c > 400 else f"R{c - 300}" if c > 300 else f"B{c - 200}" if c > 200
+                   else f"A{c - 100}" if c > 100 else f"#{c}")
             print(f"[{f['severity'].upper()}] {lab} {f['title']} @ {f['where']}")
             if f["evidence"]:
                 print(f"    {f['evidence']}")

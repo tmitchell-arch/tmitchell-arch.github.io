@@ -47,4 +47,4 @@ These kill launches too, but Claude can't do them or check them from the code. P
 - [ ] **Restore a backup somewhere.** A backup you've never restored is just a folder. Restore to a scratch database and check the data is there.
 - [ ] **Run a live payment in production.** Real card, real money, then refund it. Sandbox doesn't catch live-mode keys, webhooks or tax settings.
 - [ ] **Load test the main table.** Not the whole app: the one table everything reads and writes. Simulate launch-day traffic on reads and writes and watch for slow queries and timeouts.
-- [ ] **Terms and privacy policy that fit this business.** Cover user content, data ownership, privacy and disputes. A template copied from a competitor was written for a different business. Get a lawyer for anything handling payments, health or kids' data.
+- [ ] **Terms and privacy policy that fit this business.** Cover user content, data ownership, privacy and disputes. A template copied from a competitor was written for a different business. Get a lawyer for anything handling payments, health or kids' data. The legal checks (`legal.md`, L1–L17) cover what the code has to match.
