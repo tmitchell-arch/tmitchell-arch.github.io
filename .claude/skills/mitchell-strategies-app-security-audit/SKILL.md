@@ -1,17 +1,19 @@
 ---
 name: mitchell-strategies-app-security-audit
-description: Mitchell Strategies App Security Audit. Audits an app for the 16 common ways vibe-coded apps get hacked (XSS, open /admin and private routes, secrets in the browser, IDOR, price tampering, no login rate limit, exposed .env, role=admin at signup, Supabase RLS off, coupon race conditions, prompt injection, malicious uploads, SSRF, unsigned JWTs, lookalike usernames, timing leaks), 12 baseline checks (SQL injection, password storage, input validation, HTTPS, cookies, CSRF, CORS, security headers, debug mode, dependencies, secrets in git history, logging), and 13 pen-test-level checks that run when the app has the feature (bcrypt limits, Math.random tokens, 2FA replay, ReDoS, Microsoft login spoofing, GraphQL, SAML, CBC crypto, template injection, XXE, WebSockets, cache poisoning, own HTTP/2 proxy). Proposes a fix plan, applies approved fixes one at a time on a safety branch, proves each with an attacker-style test, and writes a SECURITY-REPORT.md with launch-readiness reminders. Has a 10-minute quick mode. Use whenever the user builds, finishes, ships, launches, deploys or reviews an app, website, API or backend, adds a big feature, leaks a key, or asks for a security check, pen test, hardening pass, pre-launch check or "is my app safe".
+description: Mitchell Strategies App Security Audit. Audits an app for the 16 common ways vibe-coded apps get hacked (XSS, open /admin and private routes, secrets in the browser, IDOR, price tampering, no login rate limit, exposed .env, role=admin at signup, Supabase RLS off, coupon race conditions, prompt injection, malicious uploads, SSRF, unsigned JWTs, lookalike usernames, timing leaks), 12 baseline checks (SQL injection, password storage, input validation, HTTPS, cookies, CSRF, CORS, security headers, debug mode, dependencies, secrets in git history, logging), and 13 pen-test-level checks that run when the app has the feature (bcrypt limits, Math.random tokens, 2FA replay, ReDoS, Microsoft login spoofing, GraphQL, SAML, CBC crypto, template injection, XXE, WebSockets, cache poisoning, own HTTP/2 proxy). Also checks reliability on real networks (offline, slow 3G, blocked or slow APIs, AI provider down, double submits, expired logins, broken images, blank error screens, deleted deep links, losing signal after paying) and legal/compliance risks (privacy policy, trackers before consent, deletion, kids, subscriptions, AI claims, fake reviews, chatbot guardrails, biometrics, recording, training data, SMS, email, DMCA, accessibility). Proposes a fix plan, runs an adversarial review, applies approved fixes one at a time on a safety branch, proves each with a test, and writes a SECURITY-REPORT.md with launch-readiness reminders. Has a 10-minute quick mode. Use whenever the user builds, finishes, ships, launches, deploys or reviews an app, website, API or backend, adds a big feature, leaks a key, or asks for a security check, pen test, hardening pass, pre-launch check or "is my app safe".
 ---
 
 # Mitchell Strategies App Security Audit
 
-Check the app against 41 checks in three groups, get the user's OK on a fix plan, fix and prove each fix, then write a report. **Change no code until the user approves the plan.** Do not skip the report.
+Check the app in five groups, have independent reviewers try to break it, get the user's OK on a fix plan, fix and prove each fix, then write a report. **Change no code until the user approves the plan.** Do not skip the report.
 
 | Group | File | When |
 |---|---|---|
 | Core 1–16 | `references/checks.md` | Always |
 | Baseline B1–B12 | `references/baseline.md` | Always |
 | Advanced A1–A13 | `references/advanced.md` | Only if the app has the feature |
+| Reliability R1–R11 | `references/reliability.md` | Any app with users and network calls |
+| Legal L1–L17 | `references/legal.md` | L1, L3, L4, L7, L17 always; the rest if the app has the feature |
 | Playbooks | `references/launch.md` | Leaked keys, quick mode, double-check tools, launch reminders |
 
 Run it before launch and again after every big feature.
@@ -28,9 +30,10 @@ Find out, from the code and config, not guesses. Write it as one line the user c
 - Database and auth: Supabase, Firebase, Prisma, raw SQL, Clerk, NextAuth, Auth0, custom JWT. Cookie sessions or bearer tokens. Login methods: password, magic link, Google, **Microsoft**, **SAML**, **authenticator codes**.
 - Hosting: Vercel, Netlify, self-hosted, static folder, AWS. **CDN caching** of HTML or API responses. **Own proxy or server** (nginx, Caddy, load balancer, Node HTTP/2).
 - Payments, file uploads, AI/LLM calls, any code that fetches a URL, **GraphQL**, **WebSockets**, **XML parsing** (SVG, office files, RSS, SAML), **server-side templates** (emails, PDFs).
+- For legal checks: *analytics and pixels*, *subscriptions or trials*, *chatbots*, *faces or voice*, *microphone*, *training on user content*, *RAG or document indexes*, *SMS*, *marketing email*, *user uploads others can see*, *testimonials*, whether kids could use it, and whether EU users can sign up. Also find the privacy policy, terms and marketing pages (in the repo or ask for the URLs).
 - Package manager and lockfile. The live URL, if there is one (README, package.json `homepage`, CNAME, deploy config). Ask the user only if it matters and you can't find it.
 
-The bold items decide which advanced checks apply.
+The bold items decide which advanced checks apply; the italic ones decide which legal checks apply.
 
 ## 2. Run the scanner and the dependency audit
 
@@ -40,7 +43,7 @@ python3 <skill-dir>/scripts/scan.py <project-root> --out <project-root>/.securit
 python3 <skill-dir>/scripts/scan.py <project-root> --url https://example.com --out <project-root>/.security-scan.json
 ```
 
-`<skill-dir>` is the folder this file is in. No dependencies. It scans the files, the full git history for secrets, and (with `--url`) the live site. It prints a summary per group and writes JSON. JSON check IDs: core 1–16, baseline 201–212 (B1 = 201), advanced 101–113 (A1 = 101), extras 0.
+`<skill-dir>` is the folder this file is in. No dependencies. It scans the files, the full git history for secrets, and (with `--url`) the live site. It prints a summary per group and writes JSON. JSON check IDs: core 1–16, advanced 101–113 (A1 = 101), baseline 201–212 (B1 = 201), reliability 301–311 (R1 = 301), legal 401–417 (L1 = 401), extras 0.
 
 Then run the read-only dependency audit for the stack, if the tool is already there: `npm audit --omit=dev`, `pnpm audit --prod`, `yarn npm audit`, `pip-audit`, `bundle audit`. Don't install an audit tool without asking.
 
@@ -50,6 +53,8 @@ The scanner gives leads, not verdicts. It uses patterns, so it misses things and
 
 - **Core 16** (`checks.md`) and **Baseline 12** (`baseline.md`): every one, every time. Read the actual code: every route, every DB read and write, every auth path. Do this even when the scanner found nothing. Server-side authorization (checks 2, 4, 5, 8, 9) can't be pattern-matched well and is where most real holes are.
 - **Advanced 13** (`advanced.md`): first check whether the feature exists. If not, mark N/A with one line saying how you can tell, and move on.
+- **Reliability 11** (`reliability.md`): read every screen that loads or submits data, not just the API code. Most problems are missing states (loading, error, empty, retry, timeout).
+- **Legal 17** (`legal.md`): check the code, the privacy policy, the terms and the marketing copy. Treat it as a checklist, not legal advice, and say so.
 
 For each check, decide:
 - **Applies:** yes / no / can't tell from the repo.
@@ -57,11 +62,23 @@ For each check, decide:
 - **Fix:** what the fix would change in this codebase.
 - **Severity** if yes: critical (anyone can take money, data or accounts now), high, medium, low.
 
+## 3b. Adversarial review: try to break it
+
+Asking "is this secure?" gets "looks fine." Asking reviewers to break it finds the holes. After your own review, and before showing the plan:
+
+1. **Spawn one or two independent reviewers** (the Agent tool, if available). Give each the repo path, the one-line stack map, `references/checks.md` and `references/baseline.md`, and this brief: *"You are an attacker. Find ways to read other users' data, raise your own limits or credits, skip payment, act as an admin, or leak keys. For each, give file:line and the exact request you'd send."* Do **not** give them your findings: you want a read that isn't anchored on yours. If you can, give one reviewer the auth, data and payment paths and the other the API routes and the client.
+2. **Reconcile.** For each reviewer finding you missed, confirm it in the code and add it. For each of your findings a reviewer disputes, re-check it and keep or drop it with a reason. Note in the report which findings came from the adversarial review.
+3. **Second round after fixes** (step 5): have a reviewer try to break each fix specifically.
+
+No agent tool? Do the same yourself in a separate pass: reread the auth, data and payment paths as an attacker, assuming every earlier conclusion is wrong.
+
+For apps with many users or payments, suggest to the user (don't set up without asking): a second model reviewing the same code (e.g. another AI coding agent), and an AI pull-request reviewer (e.g. Greptile) on every PR. These cost money; say so. A clean review is still not proof that the app is secure.
+
 ## 4. Show the plan and wait
 
 Post the audit in chat:
 1. The "yes" items, worst first, all groups together, each with file:line and the fix. Then "can't tell", then a one-line list of "no" items.
-2. A numbered fix plan in this order: **leaked or exposed keys → database access (RLS, views, IDOR) → login and admin routes → payments → everything else.** Within each group, smallest safe change first.
+2. A numbered fix plan in this order: **leaked or exposed keys → database access (RLS, views, IDOR, user-editable limits) → login and admin routes → payments → everything else.** High-risk legal items (public data, trackers firing before consent, broken deletion promises) go with "database access". Reliability and the remaining legal items come last. Within each group, smallest safe change first.
 3. **Settings the user must check or change**, which you can't see or do from the repo. Name the exact setting and where it lives, e.g. "Supabase → Authentication → Rate Limits", "Vercel → Project → Settings → Environment Variables", "AWS EC2 → Modify instance metadata options → IMDSv2 required", "Cloudflare → Caching → Cache Rules". Include key rotation (leaked-key plan in `launch.md`).
 
 Then stop and ask which items to fix. If the user already said to go ahead without asking, skip the wait.
@@ -71,7 +88,7 @@ Then stop and ask which items to fix. If the user already said to go ahead witho
 1. **Back up first.** Commit or stash nothing of the user's without asking; if the working tree is clean and you're on a main branch, create a branch such as `security-pass` so every change is easy to review or undo. Tell the user the branch name.
 2. Fix one approved item at a time, using the fix in the reference file and the project's existing libraries and style.
 3. After each fix, run the project's checks (tests, typecheck, lint, build, whichever exist). If one fails, fix or revert before moving on.
-4. **Prove it like an attacker.** Run the check's **Test** from the reference file. If the app runs locally, run it (curl, a script, or a test file added to the project's suite). If it can't run, write the test as an automated test or give the user the exact steps. A fix only counts as Fixed once its test passes; otherwise it's Needs you.
+4. **Prove it like an attacker.** Run the check's **Test** from the reference file (reliability tests use network throttling, offline mode and blocked requests; see `reliability.md`). If the app runs locally, run it (curl, a script, or a test file added to the project's suite). If it can't run, write the test as an automated test or give the user the exact steps. A fix only counts as Fixed once its test passes; otherwise it's Needs you.
 
 **Never do these without asking first**, even if a fix needs it:
 - Install, upgrade or remove a package (including `npx` tools that download).
@@ -86,7 +103,7 @@ Other rules:
 - Remove tracked env files with `git rm --cached`, add them to `.gitignore`, and list history cleanup as a to-do.
 - Database policy changes go in a migration file for the user to apply.
 - Keep fixes small and on-pattern. Don't refactor unrelated code.
-- When done, re-run the scanner and the dependency audit. Report what still fails.
+- When done, re-run the scanner and the dependency audit, and run the second adversarial round on the fixes (step 3b). Report what still fails.
 
 ## 6. Write the report
 
@@ -116,11 +133,20 @@ Stack: <the one-line map from step 1>
 ## Advanced checks (A1–A13)
 <same columns, all 13 rows, every time. N/A rows get one line on how you can tell.>
 
+## Reliability checks (R1–R11)
+<same columns, all 11 rows, every time>
+
+## Legal and compliance checks (L1–L17)
+A checklist, not legal advice. <same columns, all 17 rows, every time. N/A rows get one line on how you can tell.>
+
+## Adversarial review
+<Who reviewed (subagents or a separate pass), what they found that the first review missed, what was disputed and why, and the result of the second round on the fixes.>
+
 ## Details
 <One short section per Fixed or Needs-you item: the risk in one line, evidence (file:line), the fix, and the test you ran with its result, or the exact next step.>
 
 ## Extra findings
-<Anything outside the 41: committed junk files, source maps, etc.>
+<Anything outside the checks: committed junk files, source maps, etc.>
 
 ## Double-check my work
 <The double-check tools list from launch.md.>
@@ -129,7 +155,7 @@ Stack: <the one-line map from step 1>
 <The four launch reminders from launch.md as a checklist.>
 
 ## Limits
-This is a first pass, not a guarantee. It only covers what's in the repo<, plus the live URL>. It can't see settings in live dashboards (Supabase, hosting, CDN, AWS, Stripe), and it can miss things. For apps handling payments, health or sensitive personal data, get a professional security review too. Run this again after every big feature.
+This is a first pass, not a guarantee. It only covers what's in the repo<, plus the live URL>. It can't see settings in live dashboards (Supabase, hosting, CDN, AWS, Stripe), and it can miss things. For apps handling payments, health or sensitive personal data, get a professional security review too. The legal checks are a checklist, not legal advice: if the app touches money, faces, voices, kids or health data, have a licensed lawyer review it. Run this again after every big feature.
 <Plus anything specific you couldn't check: no live URL, couldn't run the app, etc.>
 ```
 
