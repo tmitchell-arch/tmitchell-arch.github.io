@@ -302,6 +302,7 @@ HAS = {
     "checkout": re.compile(r"checkout\.sessions\.create|checkout\.Session\.create|success_url|paymentIntents\.create|PaymentIntent\.create", re.I),
     "webhook": re.compile(r"constructEvent|construct_event|stripe-signature|webhooks\.construct", re.I),
     "webhook_dedupe": re.compile(r"event\.id\b|event\[['\"]id['\"]\]|processed_events|webhook_events|stripe_events|idempotenc", re.I),
+    "force_update": re.compile(r"min(?:imum)?_?(?:supported_?)?version|forceUpdate|force_update|requiredVersion|expo-updates|in_app_update|AppUpdateManager|checkForUpdate|upgrader|react-native-version-check|\bSiren\b", re.I),
     "user_lookup_early_return": re.compile(r"(?:user not found|no user|User does not exist|email not found|invalid email)", re.I),
 }
 
@@ -406,6 +407,19 @@ def scan_repo(root, s):
             flags["dmca"].append(rel)
         if re.search(r"(?:^|/)(?:error|global-error)\.(?:tsx|jsx|js|ts)$|\+error\.svelte$", low_rel):
             flags["error_boundary"].append(rel)
+        if name in ("app.json", "pubspec.yaml", "Info.plist", "AndroidManifest.xml", "Podfile") or ext == ".xcodeproj" or re.search(r"\.xcodeproj/", rel):
+            if name != "app.json" or '"expo"' in open(path, errors="ignore").read(200000):
+                flags.setdefault("mobile", []).append(rel)
+        if re.search(r"fastlane/metadata/.*(?:description|keywords|promotional_text|subtitle|release_notes)\.txt$", rel):
+            try:
+                meta = open(path, errors="ignore").read()
+            except Exception:
+                meta = ""
+            other = r"\b(?:android|google play)\b" if "/android/" not in low_rel else r"\b(?:iphone|ipad|ios|app store)\b"
+            mm = re.search(other, meta, re.I)
+            if mm:
+                s.add(0, "Store listing mentions another platform", "medium", rel,
+                      "Apple rejects listings that mention Android or Google Play (Guideline 2.3.10). Remove it.", mm.group(0), "confirmed")
         if ext == ".map" and is_client_path(rel):
             s.add(7, "Source map in a served folder", "low", rel,
                   "Lets anyone read your original source. Turn off production source maps or don't deploy them.", kind="confirmed")
@@ -672,6 +686,10 @@ def scan_repo(root, s):
     if flags["webhook"] and not flags["webhook_dedupe"]:
         s.add(306, "Webhook doesn't record event IDs", "medium", flags["webhook"][0],
               "Stripe retries webhooks. Store each event.id and skip ones you've already handled, or you'll fulfil orders twice.")
+
+    if flags.get("mobile") and not flags["force_update"]:
+        s.add(0, "Mobile app with no force-update check", "low", flags["mobile"][0],
+              "People don't update. Check a minimum version at launch and block with an Update screen, so you can push everyone off a broken build.")
 
     # ---- Legal, repo level (checklist, not legal advice)
     if flags["signup"] and not flags["privacy"]:
