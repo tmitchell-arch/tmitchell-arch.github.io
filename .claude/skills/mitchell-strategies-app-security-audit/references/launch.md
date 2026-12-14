@@ -48,3 +48,12 @@ These kill launches too, but Claude can't do them or check them from the code. P
 - [ ] **Run a live payment in production.** Real card, real money, then refund it. Sandbox doesn't catch live-mode keys, webhooks or tax settings.
 - [ ] **Load test the main table.** Not the whole app: the one table everything reads and writes. Simulate launch-day traffic on reads and writes and watch for slow queries and timeouts.
 - [ ] **Terms and privacy policy that fit this business.** Cover user content, data ownership, privacy and disputes. A template copied from a competitor was written for a different business. Get a lawyer for anything handling payments, health or kids' data. The legal checks (`legal.md`, L1–L17) cover what the code has to match.
+
+## App Store and Google Play launch (mobile apps only)
+
+From Eeshan Kulkarni, who shipped two apps and learned these the hard way. Add these to the report's launch checklist when the app is going on a store:
+- [ ] **Read the App Store Review Guidelines before you submit.** Apple rejects for rules most people have never heard of. Common ones: naming another platform like Android in your description or screenshots, placeholder text, broken links, no privacy policy link, no way to delete your account inside the app (see L3), third-party login with no Sign in with Apple or similar privacy-focused option, and digital goods sold outside in-app purchase. Give the reviewer a working demo login.
+- [ ] **Set up a business address before you sell in the EU.** Under the EU Digital Services Act, Apple shows a trader's address, phone and email on the App Store page. If you're solo and skip this, that's your home address. Get a business address or virtual office first.
+- [ ] **Apply for the App Store Small Business Program.** Apple's cut drops from 30% to 15% if you made under $1M last year. It's not automatic: you have to apply. On Google Play, check your account is set up for the 15% rate on your first $1M.
+- [ ] **Ship a force-update screen in version 1.** People don't update. At launch, the app checks a minimum version from your server or remote config and blocks with an "Update now" screen if it's too old. Build it before launch, or you can't push old users off a broken version later.
+- [ ] **Nominate the app for featuring.** App Store Connect has a Featuring Nominations form. It's free. Submit a few weeks before launch or a big update.

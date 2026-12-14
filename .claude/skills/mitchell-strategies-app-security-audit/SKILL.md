@@ -31,6 +31,7 @@ Find out, from the code and config, not guesses. Write it as one line the user c
 - Hosting: Vercel, Netlify, self-hosted, static folder, AWS. **CDN caching** of HTML or API responses. **Own proxy or server** (nginx, Caddy, load balancer, Node HTTP/2).
 - Payments, file uploads, AI/LLM calls, any code that fetches a URL, **GraphQL**, **WebSockets**, **XML parsing** (SVG, office files, RSS, SAML), **server-side templates** (emails, PDFs).
 - For legal checks: *analytics and pixels*, *subscriptions or trials*, *chatbots*, *faces or voice*, *microphone*, *training on user content*, *RAG or document indexes*, *SMS*, *marketing email*, *user uploads others can see*, *testimonials*, whether kids could use it, and whether EU users can sign up. Also find the privacy policy, terms and marketing pages (in the repo or ask for the URLs).
+- Whether it's a mobile app going on the App Store or Google Play. If so, the store launch items in `launch.md` go in the report.
 - Package manager and lockfile. The live URL, if there is one (README, package.json `homepage`, CNAME, deploy config). Ask the user only if it matters and you can't find it.
 
 The bold items decide which advanced checks apply; the italic ones decide which legal checks apply.
@@ -152,7 +153,7 @@ A checklist, not legal advice. <same columns, all 17 rows, every time. N/A rows 
 <The double-check tools list from launch.md.>
 
 ## Launch readiness (not security, not audited)
-<The four launch reminders from launch.md as a checklist.>
+<The four launch reminders from launch.md as a checklist. For iOS or Android apps, add the App Store and Google Play items too.>
 
 ## Limits
 This is a first pass, not a guarantee. It only covers what's in the repo<, plus the live URL>. It can't see settings in live dashboards (Supabase, hosting, CDN, AWS, Stripe), and it can miss things. For apps handling payments, health or sensitive personal data, get a professional security review too. The legal checks are a checklist, not legal advice: if the app touches money, faces, voices, kids or health data, have a licensed lawyer review it. Run this again after every big feature.
