@@ -654,6 +654,20 @@ def scan_repo(root, s):
     for f in up_files:
         if f not in flags["upload_validate"]:
             s.add(12, "Upload without visible type/size validation", "high", f, "Add type allow-list (magic bytes), size cap, random names.")
+        try:
+            ut = open(os.path.join(root, f), encoding="utf-8", errors="ignore").read()
+        except Exception:
+            ut = ""
+        if re.search(r"mimetype|\.type\b|content_type", ut, re.I) and not re.search(r"file-type|fileTypeFrom|magic|imghdr|filetype|python-magic|mmmagic", ut, re.I):
+            s.add(12, "Upload type checked by its label only", "medium", f,
+                  "The browser's MIME type and the extension are set by the user. Check the real type from the file's bytes (file-type, python-magic).")
+        m = re.search(r"\b(?:originalname|original_filename|file\.name|file\.filename)\b", ut)
+        if m:
+            s.add(12, "Upload keeps the user's file name", "medium", f"{f}:{ut[:m.start()].count(chr(10)) + 1}",
+                  "Give every file a random name (crypto.randomUUID()). User file names can overwrite files or break out of the folder.")
+        if not re.search(r"\bsharp\b|Pillow|from PIL|Image\.open|\bjimp\b|imagemagick|libvips|\.toFormat\(|\.webp\(|\.jpeg\(|transformation", ut, re.I):
+            s.add(12, "Images stored as uploaded, not re-saved", "low", f,
+                  "Re-save images on the server (sharp, Pillow). It strips hidden code and GPS location data from phone photos.")
 
     for f in flags["admin"][:5]:
         s.add(2, "Admin area found", "info", f, "Confirm every admin page AND its API routes check role on the server.")
