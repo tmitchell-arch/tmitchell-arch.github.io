@@ -113,6 +113,7 @@ MAX_BYTES = 3_000_000
 SECRETS = [
     ("Stripe live secret key", r"\bsk_live_[0-9a-zA-Z]{16,}", "high"),
     ("Stripe restricted key", r"\brk_live_[0-9a-zA-Z]{16,}", "high"),
+    ("Stripe webhook signing secret", r"\bwhsec_[0-9a-zA-Z]{20,}", "high"),
     ("Stripe test secret key", r"\bsk_test_[0-9a-zA-Z]{16,}", "medium"),
     ("Anthropic API key", r"\bsk-ant-[0-9a-zA-Z_\-]{20,}", "high"),
     ("OpenAI API key", r"\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_\-]{20,}", "high"),
@@ -527,6 +528,21 @@ def scan_repo(root, s):
                           "Session cookies need HttpOnly, Secure and SameSite=Lax (or Strict).", lines[ln - 1].strip() if ln <= len(lines) else "")
         if not client and SERVER_FILE.search(rel) and re.search(r"\.(js|ts|mjs|cjs|py|rb|php|go)$", rel):
             server_files.append(rel)
+
+        # ---- Check 5: payment webhooks that don't verify the sender
+        if not client and re.search(r"\.(js|ts|mjs|cjs|py|rb|php|go)$", rel):
+            pm = re.search(r"checkout\.session\.completed|payment_intent\.succeeded|invoice\.paid|invoice\.payment_succeeded|charge\.succeeded|payment\.(?:updated|completed|captured)|PAYMENT\.CAPTURE\.COMPLETED|order_created|subscription_payment_success|INITIAL_PURCHASE|order\.paid", text)
+            if pm and not re.search(r"constructEvent|construct_event|Webhook\.construct|verifySignature|verify_signature|isValidWebhookEventSignature|WebhooksHelper|verify-webhook-signature|verifyWebhook|verify_webhook|webhooks\.verify|unwrap\(|svix|timingSafeEqual|compare_digest|createHmac|hmac\.new|validateWebhook", text):
+                ln = text[:pm.start()].count("\n") + 1
+                s.add(5, "Payment webhook with no signature check", "critical", f"{rel}:{ln}",
+                      "Anyone who finds this URL can send a fake 'paid' message. Verify the provider's signature with the signing secret before trusting the event.",
+                      lines[ln - 1].strip() if ln <= len(lines) else "", "confirmed")
+            bm = re.search(r"constructEvent(?:Async)?\(\s*(?:JSON\.stringify|await\s+req\.json\(\)|req\.json\(\))", text)
+            if bm:
+                ln = text[:bm.start()].count("\n") + 1
+                s.add(5, "Webhook signature checked on re-parsed JSON", "high", f"{rel}:{ln}",
+                      "Stripe signs the raw body. Re-stringified JSON never matches, so this either always fails or gets 'fixed' by removing the check. Use await req.text() or express.raw().",
+                      lines[ln - 1].strip() if ln <= len(lines) else "")
 
         # ---- Reliability checks in code files
         if re.search(r"\.(js|jsx|ts|tsx|mjs|cjs|py|rb|php|go)$", rel):

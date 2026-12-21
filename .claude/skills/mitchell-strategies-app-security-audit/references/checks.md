@@ -41,12 +41,14 @@ Supabase publishable (anon) key in the browser is fine: it only reaches what RLS
 **Fix:** scope every query by owner (`where: { id, userId: session.user.id }`) or check ownership after loading; return 404 otherwise. In Supabase, that's an RLS policy on the table. Random ids make guessing harder but aren't the fix.
 **Test:** log in as user A and request user B's record by changing the id in the URL, body or query, for read, update and delete. Expect 404 or 403.
 
-## 5. Edit the price to a penny
-**What it is:** the browser sends the price and the server believes it. Anyone can edit that number before it's sent.
-**Applies to:** any checkout where the amount, discount or total comes from the page.
-**Look for:** every checkout, order or payment call. Flag any price, amount, total, discount or quantity the server accepts from the browser without recalculating from its own data.
+## 5. Edit the price to a penny (and fake payment webhooks)
+**What it is:** the browser sends the price and the server believes it. Anyone can edit that number before it's sent. The other half: **webhook spoofing.** Attackers guess your webhook URL with tools that try thousands of paths a second, then send a fake "payment succeeded" message. If the app doesn't check who sent it, they get the product free.
+**Applies to:** any checkout where the amount, discount or total comes from the page, and any endpoint that receives payment messages (Stripe, Square, PayPal, Lemon Squeezy, Paddle, RevenueCat).
+**Look for:** every checkout, order or payment call. Flag any price, amount, total, discount or quantity the server accepts from the browser without recalculating from its own data. For every webhook route: does it verify the provider's signature *before* reading the event? Is the signing secret in a server env var, not in code?
 **Fix:** the browser sends what they're buying and how many. The server looks up the price and builds the total. Validate quantity (whole number, sane max). With Stripe, create the Checkout Session on the server using Price IDs, and fulfil orders from the signed webhook, not the success page.
-**Test:** send the checkout request with a price of 0.01, a negative quantity and a fake discount. The server must reject or recalculate. Orders are fulfilled only after the signed webhook.
+
+**Webhook fix:** verify the signature on the server with the provider's SDK and the webhook signing secret: Stripe `stripe.webhooks.constructEvent(rawBody, sig, whsec)`, Square `WebhooksHelper.isValidWebhookEventSignature`, others per their docs. Use the **raw** request body (`await req.text()` in Next.js, `express.raw()` in Express). Re-parsed JSON breaks the check, which is why people "fix" it by deleting verification. Reject anything that fails with a 400. Keep the default 5-minute timestamp tolerance so old messages can't be replayed. Store event IDs so each is handled once (R6). For big orders, fetch the payment from the provider's API to confirm it. Don't rely on a hidden URL: it gets guessed. Note: some videos say to keep a token "in the browser". That's wrong. The secret lives only on the server, and the browser is never part of this.
+**Test:** send the checkout request with a price of 0.01, a negative quantity and a fake discount. The server must reject or recalculate. Orders are fulfilled only after the signed webhook. Then POST a fake `checkout.session.completed` (or the provider's paid event) to the webhook URL with no signature, a made-up signature, and a real but 10-minute-old signed event. All three must return 400 and grant nothing.
 
 ## 6. Your login, ten thousand times
 **What it is:** nothing limits password attempts, so a script works through a list until one fits. Same for reset codes and one-time codes.
