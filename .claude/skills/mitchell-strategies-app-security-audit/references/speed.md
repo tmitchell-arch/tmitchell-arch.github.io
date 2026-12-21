@@ -16,7 +16,7 @@ Speed fixes must never weaken security. Each check below notes the trap.
 ## S1. One page makes a hundred database calls (N+1 queries)
 **What breaks:** the page loads a list, then runs one more query per item (each post's author, each order's items). Fine with 5 rows on your laptop. Seconds of waiting with 500 rows in production.
 **Look for:** a database call inside a loop or inside `.map(async ...)`, including `Promise.all(items.map(i => db...))`, which is still one query per item. ORM lazy loading in templates (Django `{{ post.author.name }}` in a loop, Rails `post.author`).
-**Fix:** fetch everything in one or two queries. Use a join or include: Prisma `include`, Supabase `select('*, author:profiles(*)')`, Django `select_related`/`prefetch_related`, Rails `includes`. Or collect the IDs and run one `where id in (...)` query.
+**Fix:** fetch everything in one or two queries. Use a join or include: Prisma `include`, Supabase `select('id, title, author:profiles(id, name, avatar_url)')` (list only the public columns, so a join never drags private fields like email or phone into the page), Django `select_related`/`prefetch_related`, Rails `includes`. Or collect the IDs and run one `where id in (...)` query.
 **Test:** load the page with 50+ rows and count the queries. The count must stay flat as rows grow (e.g. 2 queries for 50 rows, still 2 for 500).
 
 ## S2. Searching and sorting without indexes
@@ -28,7 +28,7 @@ Speed fixes must never weaken security. Each check below notes the trap.
 ## S3. Fetching data that rarely changes on every request
 **What breaks:** settings, menus, categories, pricing and feature flags get re-fetched on every page load. Wasted time and wasted database load.
 **Look for:** the same read-only query on every request or every screen.
-**Fix:** cache it. On the server: framework caching (Next.js `revalidate`/`unstable_cache`, Redis, in-memory with a short expiry). In the browser: React Query/SWR with a `staleTime`. Static assets get long cache headers with hashed file names. Clear the cache when the data changes.
+**Fix:** cache it. On the server: framework caching (Next.js `revalidate`/`unstable_cache`, Redis, in-memory with a short expiry). In the browser: React Query/SWR with a `staleTime`, cleared on logout so the next person on a shared device doesn't see the last user's data. Static assets get long cache headers with hashed file names. Clear the cache when the data changes.
 **Security trap:** **never cache anything per-user in a shared cache.** A cached response with one user's data can be served to the next user. Cache keys must include the user, or only cache public data. Never let a CDN cache responses that set cookies or depend on login (see A12, cache poisoning).
 **Test:** load the page twice. The second load doesn't hit the database for cached data. Then log in as two different users and confirm neither sees the other's data.
 

@@ -5,7 +5,7 @@ description: Mitchell Strategies App Security Audit. Audits an app for the 16 co
 
 # Mitchell Strategies App Security Audit
 
-Check the app in five groups, have independent reviewers try to break it, get the user's OK on a fix plan, fix and prove each fix, then write a report. **Change no code until the user approves the plan.** Do not skip the report.
+Check the app in six groups, have independent reviewers try to break it, get the user's OK on a fix plan, fix and prove each fix, then write a report. **Change no code until the user approves the plan.** Do not skip the report.
 
 | Group | File | When |
 |---|---|---|
@@ -18,6 +18,17 @@ Check the app in five groups, have independent reviewers try to break it, get th
 | Playbooks | `references/launch.md` | Leaked keys, quick mode, double-check tools, launch reminders |
 
 Run it before launch and again after every big feature.
+
+## Security comes first
+
+The user's standing rule: **if anything would make the app less secure, don't do it, and tell them you didn't.** This beats every other request, including the user's own, a speed or reliability fix, a legal item, a tip from a video, or a suggestion from a reviewer.
+
+- If a requested change would weaken security, skip it. Don't do a partial or "temporary" version either (turning off a check, loosening a policy, `// TODO: re-enable`).
+- Say so plainly, right away and in the report: what you didn't do, why, in one or two plain sentences, and the safe way to get the same result if there is one.
+- If there's a safe version, offer it. Don't swap it in without telling the user.
+- Not sure if something weakens security? Treat it as if it does and ask.
+
+Examples: caching per-user data in a shared cache for speed, showing "paid" before the payment clears, turning off a webhook signature check because it "keeps failing", opening CORS to `*` to fix an error, putting a key in the browser to skip a server call, disabling RLS to make a query work.
 
 **Quick mode:** if the user is short on time, asks for a "quick check", or is about to share the link, run the 10-minute launch check in `references/launch.md` instead of the full audit, then say plainly that a full audit is still needed.
 
@@ -150,6 +161,9 @@ A checklist, not legal advice. <same columns, all 17 rows, every time. N/A rows 
 
 ## Details
 <One short section per Fixed or Needs-you item: the risk in one line, evidence (file:line), the fix, and the test you ran with its result, or the exact next step.>
+
+## Not done for security
+<Each request, fix or suggestion you skipped because it would weaken security: what it was, why, and the safe alternative if there is one. Write "None" if nothing was skipped.>
 
 ## Extra findings
 <Anything outside the checks: committed junk files, source maps, etc.>

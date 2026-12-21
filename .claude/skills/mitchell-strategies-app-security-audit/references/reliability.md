@@ -13,7 +13,7 @@ Source: Arshan Adili (@arshan.adili), "Make sure these don't break your app".
 ## R1. Switching from Wi-Fi to data (or going offline)
 **What breaks:** a request in flight dies mid-switch. The app shows a spinner forever, loses what the user typed, or logs them out.
 **Look for:** what happens when a request fails with a network error. Is there an offline banner? Is form input kept? Do in-flight uploads resume or clearly fail?
-**Fix:** catch network errors everywhere data loads or saves. Keep unsaved input (state or local storage) and let the user retry. Show an offline banner (`navigator.onLine` plus failed requests). Retry idempotent reads automatically with backoff; never auto-retry payments.
+**Fix:** catch network errors everywhere data loads or saves. Keep unsaved input (state or local storage) and let the user retry. Never put passwords, card numbers, tokens or sensitive personal data in local storage, and clear saved drafts on logout. Show an offline banner (`navigator.onLine` plus failed requests). Retry idempotent reads automatically with backoff; never auto-retry payments.
 **Test:** start a save, then switch to Offline in DevTools. The app tells you, keeps your input, and the save works when you go back online.
 
 ## R2. Slow network (3G)
@@ -49,7 +49,7 @@ Source: Arshan Adili (@arshan.adili), "Make sure these don't break your app".
 ## R7. Login expires mid-session
 **What breaks:** the token expires while the user is writing something. The next save fails, the user is dumped at the login page, and their work is gone.
 **Look for:** token refresh (Supabase `autoRefreshToken`, NextAuth session refresh, custom refresh logic); what happens to a 401 on save.
-**Fix:** refresh tokens in the background. On a 401, keep the unsaved input, prompt to sign in (modal or redirect with a return URL), then retry the save.
+**Fix:** refresh tokens in the background (keep refresh tokens in HttpOnly cookies or the auth library's secure storage, not local storage). Don't "fix" this by making sessions last longer or never expire. On a 401, keep the unsaved input, prompt to sign in (modal or redirect with a return URL), then retry the save.
 **Test:** shorten the session lifetime in dev (or delete the session cookie), then save. You're asked to sign in, come back to the same place, and your input is still there.
 
 ## R8. The image never loads
