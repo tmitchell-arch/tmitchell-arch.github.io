@@ -1,6 +1,6 @@
 ---
 name: seo-aeo-prep
-description: Prepares a website to rank in Google and get cited by AI answer engines (ChatGPT, Perplexity, Gemini, Google AI Overviews, Copilot, Claude). Audits a live URL or local HTML, fixes titles, meta descriptions, canonicals, headings, alt text, Open Graph, robots.txt, sitemap, llms.txt and JSON-LD schema, rewrites key content so AI can quote it, checks broken links, heavy images, HTTPS and URL slugs, turns a Search Console query export into a plan for new pages, builds a backlink plan, and hands back a setup checklist for Google Search Console, GA4, Google Business Profile and Bing Webmaster Tools. Use for any SEO, AEO, GEO, "AI search", schema, meta tag, sitemap, Search Console, Analytics, Business Profile, backlink, content plan or "what should I write" request, for the agency site or a client site, on static HTML or Webflow, even if the user just says "make this site rank" or "get this site ready to launch".
+description: Prepares a website to rank in Google and get cited by AI answer engines (ChatGPT, Perplexity, Gemini, Google AI Overviews, Copilot, Claude). Audits a live URL or local HTML, fixes titles, meta descriptions, canonicals, headings, alt text, Open Graph, robots.txt, sitemap, llms.txt and JSON-LD schema, rewrites key content so AI can quote it, checks broken links, heavy images, HTTPS and URL slugs, scores the 11 AI SEO levers (query fan-outs, schema, outbound links, entity stacking, non-branded mentions, citation seed sites, content networks, passages, semantic triples, listicles, press syndication), runs an AI visibility test, turns a Search Console query export into a plan for new pages, builds an off-site plan, and hands back a setup checklist for Google Search Console, GA4, Google Business Profile and Bing Webmaster Tools. Use for any SEO, AEO, GEO, "AI search", schema, meta tag, sitemap, Search Console, Analytics, Business Profile, backlink, AI visibility, entity, citation, content plan or "what should I write" request, for the agency site or a client site, on static HTML or Webflow, even if the user just says "make this site rank" or "get this site ready to launch".
 ---
 
 # SEO + AEO site prep
@@ -18,6 +18,7 @@ Keep the files in `.seo-reports/<domain>/<YYYY-MM-DD>/` in the working directory
 ```
 .seo-reports/example.com/2026-12-11/
   audit-before.md   phase 1
+  aeo-scorecard.md  phase 1 (before) and phase 3 (after), plus the AI visibility test
   fixes.md          phase 2, one line per change
   audit-after.md    phase 3
   compare.md        phase 3
@@ -50,8 +51,15 @@ Append these to `audit-before.md` under `## Manual checks`, as `- [ ]` lines so 
 - Facts match across the site, Business Profile and LinkedIn (name, address, phone).
 - Search Console, GA4, Business Profile, Bing Webmaster Tools: set up or not?
 
-### 1.4 Tell the user
-Give a short summary: the issue count, the top 5 problems in plain words, and anything you need from them (missing facts, logins, copy approval). Then move on to Phase 2.
+### 1.4 AEO scorecard and AI visibility test
+Copy `templates/aeo-scorecard.md` into the report folder. Read `references/aeo.md`, section "The 11 AI SEO levers", then:
+- Score each of the 11 levers 0, 1 or 2 in the Before column. The audit's `## AI signals` section covers schema, entity, outbound links, passages and FAQs. Judge the rest by reading the site and searching for the business.
+- Run the AI visibility test: 8 to 12 prompts, mostly without the business name, across ChatGPT, Perplexity, Gemini or AI Overviews, Copilot and Claude. If you can't run the engines yourself, write the prompt list and have the user paste the answers back. Log mentions and the sources each engine cites.
+- Tally the cited sources into the citation seed site table.
+- Add every lever scored below 2 to `audit-before.md` under `## AEO scorecard` as a `- [ ]` line, so it's tracked through fixes and the compare.
+
+### 1.5 Tell the user
+Give a short summary: the issue count, the AEO score out of 22, the AI mention rate, the top 5 problems in plain words, and anything you need from them (missing facts, logins, copy approval). Then move on to Phase 2.
 
 ---
 
@@ -102,8 +110,13 @@ Use `references/schema.md`. Minimum for every site:
 Validate with Google's Rich Results Test and validator.schema.org.
 
 ### 2.4 AEO content
-Read `references/aeo.md`. On the home, about and each service page:
+Read `references/aeo.md`, "The 11 AI SEO levers". These are the on-site ones. On the home, about and each service page:
 - Open with a one or two sentence answer to "what is this and who is it for". Name the business, the city or market, and the service in plain words.
+- **Semantic triples:** state key facts as plain sentences with the business name as the subject ("[Business] offers [service] for [audience] in [place]"). Match the schema wording.
+- **Passages:** question headings, answer in the first sentence, each section readable on its own.
+- **Outbound links:** cite 1 to 3 trusted sources (studies, gov data, industry bodies) on each content page.
+- **Fan-outs:** check each service page covers reviews or results, cost, comparisons, credentials and "for [audience]". Add sections or FAQs for gaps. Bigger gaps go into the content plan.
+- **Content network:** link each service page (pillar) to its related case studies and articles, and those back to it.
 - Add a short FAQ block with real questions customers ask. Answer each in 40 to 60 words, first sentence answers it outright.
 - Use specific facts: numbers, years, client counts, named results. AI quotes specifics, skips fluff.
 - Show who's behind it: names, roles, credentials, photos. That's the E-E-A-T signal.
@@ -125,11 +138,11 @@ Publish or deploy first if auditing a live site, then:
 python3 .claude/skills/seo-aeo-prep/scripts/audit.py <same target and flags as before> > $D/audit-after.md
 python3 .claude/skills/seo-aeo-prep/scripts/compare.py $D/audit-before.md $D/audit-after.md > $D/compare.md
 ```
-Redo the manual checks from 1.3 and add them to `audit-after.md` the same way. Anything under "New since the fixes" in `compare.md` is a regression: fix it or explain it before writing the report.
+Redo the manual checks from 1.3 and add them to `audit-after.md` the same way. Fill the After column of the scorecard and add levers still below 2 under `## AEO scorecard` in `audit-after.md`. Off-site levers (5, 6, 10, 11) won't move the same day; mark them OPEN with the 30/60/90-day re-test date. Anything under "New since the fixes" in `compare.md` is a regression: fix it or explain it before writing the report.
 
 ### 3.2 Plans
 - **What to write next.** Read `references/content-plan.md`. If the site has 3+ weeks of Search Console data, have the user export queries (Performance > Search results > filter Query by Custom (regex) > Export) and run `scripts/gsc_queries.py export.zip --brand "client name"`. Group into topics, sort by impressions, mark quick wins (position 5 to 20), outline the top 1 to 3 pages. New site: build it from the intake questions.
-- **Backlinks.** Read `references/backlinks.md`. Build a 10 to 20 target list in four tiers with a 90-day sequence.
+- **Off-site plan.** Read `references/backlinks.md`. Start from the citation seed sites and listicles found in the AI visibility test, then the tiers: listings, relationships, earned links, AI-specific (seed sites, listicles, press, forums), reclaimed. 10 to 20 targets with a 90-day sequence.
 - **Account setup.** Fill the steps from `references/google-setup.md` for whatever isn't set up yet: Search Console, GA4, Business Profile, Bing Webmaster Tools. These need the owner's login.
 
 ### 3.3 Write the report
@@ -137,12 +150,13 @@ Fill `templates/report.md` and save it as `report.md`. Pull numbers from `compar
 
 ### 3.4 Done check
 Only call the job done when all of these are true:
-- [ ] `audit-before.md`, `fixes.md`, `audit-after.md`, `compare.md` and `report.md` all exist.
+- [ ] `audit-before.md`, `aeo-scorecard.md`, `fixes.md`, `audit-after.md`, `compare.md` and `report.md` all exist.
+- [ ] The scorecard has Before and After scores for all 11 levers, and the AI visibility baseline is logged.
 - [ ] Every item in `audit-before.md` has a FIXED, OPEN or SKIP line in `fixes.md`.
 - [ ] Nothing new in `compare.md` is left unexplained.
 - [ ] The report lists every open item with who owns it.
 
-Then give the user the report's summary, the before and after numbers, and the path to `report.md`.
+Then give the user the report's summary, the before and after numbers (issues and AEO score), and the path to `report.md`.
 
 ## Platform notes
 

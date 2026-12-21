@@ -38,7 +38,23 @@ Output a table:
 
 Action is one of: **New page**, **Expand existing page** (add a section and FAQ), **Add FAQ** (small topic, fold into a service page).
 
-## 4. Outline the top page
+## 4. Map query fan-outs
+AI breaks one question into several searches (see `references/aeo.md`, lever 1). For each main service, list 6 to 10 fan-outs: reviews, cost, comparisons, awards and credentials, specialties, "for [audience]", "best in [place]". Mark each one: covered by an existing page or section, needs a new page or section, or off-site (reviews, Reddit, lists). Add the gaps to the topic table.
+
+## 5. Arrange topics as a content network
+Group the topics under pillars, one per main service:
+
+```
+Pillar: /services/church-websites
+  ├─ Cluster: /church-website-cost
+  ├─ Cluster: /webflow-vs-wordpress-for-churches
+  ├─ Cluster: /church-website-ada-requirements
+  └─ Case studies: /case-studies/[church]
+```
+
+Each cluster links up to its pillar, the pillar links down to every cluster, and related clusters link to each other. Build the pillar first if it doesn't exist.
+
+## 6. Outline the top page
 For the top 1 to 3 topics, write an outline:
 
 ```
@@ -56,6 +72,9 @@ H2: How [business] does it / what you get
 H2: FAQ (4-6 questions from the cluster, 40-60 word answers)
 CTA:
 
+Key facts as plain sentences (semantic triples): "[Business] offers [service] for [audience] in [place]."
+Sources to link out to (2-3 studies, gov data or experts):
+Pillar this belongs to:
 Internal links in: [existing pages that should link here]
 Internal links out: [service page, case study, contact]
 Schema: Article or Service + FAQPage + BreadcrumbList
@@ -68,5 +87,5 @@ Page types that win in search and AI answers:
 - **Best-for pages.** "Best X for [audience]". Works even if the client is one of several options.
 - **Local pages.** "[Service] in [city]", only with real local proof (projects, clients, photos there).
 
-## 5. Repeat monthly
+## 7. Repeat monthly
 Re-export, re-run, compare. Pages published last month should show rising impressions within 4 to 8 weeks. Check the AI engines by asking them the topic question directly.

@@ -148,7 +148,21 @@ class PageParser(HTMLParser):
             self.word_text.append(data)
 
 
-def schema_types(blocks):
+ORG_TYPES = {
+    "Organization", "Corporation", "LocalBusiness", "ProfessionalService", "Church",
+    "School", "EducationalOrganization", "CreditUnion", "BankOrCreditUnion",
+    "FinancialService", "NGO", "GovernmentOrganization", "MedicalBusiness", "Dentist",
+    "Restaurant", "LegalService", "HomeAndConstructionBusiness", "Store",
+}
+
+# Domains that are social or platform links, not "sources" for an outbound citation.
+NOT_SOURCES = re.compile(
+    r"(facebook|instagram|linkedin|twitter|x\.com|tiktok|youtube|youtu\.be|pinterest|threads"
+    r"|webflow\.(com|io)|website-files|google\.(com/maps|maps)|goo\.gl|calendly|apple\.com/app"
+    r"|spotify|bit\.ly|wa\.me)", re.I)
+
+
+def schema_types(blocks, entity=None):
     types, errors = [], []
     for raw in blocks:
         try:
@@ -164,7 +178,14 @@ def schema_types(blocks):
             elif isinstance(d, dict):
                 t = d.get("@type")
                 if t:
-                    types.extend(t if isinstance(t, list) else [t])
+                    tl = t if isinstance(t, list) else [t]
+                    types.extend(tl)
+                    if entity is not None and set(tl) & ORG_TYPES:
+                        same = d.get("sameAs") or []
+                        same = same if isinstance(same, list) else [same]
+                        entity["found"] = True
+                        entity["sameAs"] = max(entity.get("sameAs", 0), len(same))
+                        entity["knowsAbout"] = entity.get("knowsAbout") or bool(d.get("knowsAbout"))
                 stack.extend(v for v in d.values() if isinstance(v, (dict, list)))
     return types, errors
 
@@ -219,12 +240,20 @@ def audit_page(label, html):
     if "twitter:card" not in m:
         issues.append("No `twitter:card`.")
 
-    types, errs = schema_types(p.jsonld)
+    p.entity = {}
+    types, errs = schema_types(p.jsonld, p.entity)
+    p.types = types
+    host = urlparse(label).netloc if "://" in label else None
+    p.obl = sorted({urlparse(h).netloc for h in p.links
+                    if h.startswith(("http://", "https://")) and urlparse(h).netloc != host
+                    and not NOT_SOURCES.search(h)})
+    p.q_heads = [h for tag, h in p.headings if tag in ("h2", "h3") and h.rstrip().endswith("?")]
     issues.extend(errs)
     if not types:
         issues.append("No JSON-LD structured data.")
 
     words = len(" ".join(p.word_text).split())
+    p.words = words
     if words < 300:
         notes.append(f"Thin page: about {words} words of visible text.")
 
@@ -234,6 +263,7 @@ def audit_page(label, html):
     out.append(f"- Schema types: {', '.join(sorted(set(types))) or 'none'}")
     out.append(f"- Question-style headings (good for AEO): {len(q_heads)}")
     out.append(f"- Words: ~{words}")
+    out.append(f"- Outbound links to sources: {len(p.obl)}" + (f" ({', '.join(p.obl[:4])})" if p.obl else ""))
     if issues:
         out.append("")
         out.append("**Issues**")
@@ -379,6 +409,39 @@ def links_and_images(pages, is_url, args):
     return out
 
 
+def ai_signals(parsed):
+    """Site-wide checks for the AI SEO levers a script can see."""
+    out = ["## AI signals", ""]
+    ent = {}
+    for p in parsed:
+        if p.entity.get("found"):
+            ent = {k: max(ent.get(k, 0), v) for k, v in p.entity.items()}
+    if not ent:
+        out.append("- [ ] Entity: no Organization / LocalBusiness schema on any page. AI engines can't confirm who the business is.")
+    else:
+        n = ent.get("sameAs", 0)
+        out.append(f"- Entity schema found, {n} sameAs profiles."
+                   if n >= 3 else f"- [ ] Entity: only {n} sameAs profiles in schema (aim for every official profile, 3+).")
+        if not ent.get("knowsAbout"):
+            out.append("- [ ] Entity: no `knowsAbout` in schema. List the topics the business is an expert in.")
+    content = [p for p in parsed if getattr(p, "words", 0) >= 500]
+    with_obl = [p for p in content if p.obl]
+    if content and len(with_obl) < len(content) / 2:
+        out.append(f"- [ ] Outbound links: only {len(with_obl)} of {len(content)} content pages cite an outside source (study, gov data, expert).")
+    elif content:
+        out.append(f"- {len(with_obl)} of {len(content)} content pages cite outside sources.")
+    qh = sum(len(p.q_heads) for p in parsed)
+    out.append(f"- {qh} question-style headings across the site." if qh >= 3
+               else f"- [ ] Passages: only {qh} question-style headings site-wide. AI quotes answers to questions.")
+    if not any("FAQPage" in p.types for p in parsed):
+        out.append("- [ ] No FAQPage schema anywhere. Add FAQs to service pages.")
+    out.append("")
+    out.append("Not checked by the script: fan-out coverage, semantic triples, non-branded AI mentions, "
+               "citation seed sites, listicles, press. Score those in the AEO scorecard (templates/aeo-scorecard.md).")
+    out.append("")
+    return out
+
+
 def resolve(page, ref, is_url, local_root="."):
     ref = ref.split("#")[0]
     if is_url or "://" in ref or ref.startswith("//"):
@@ -447,9 +510,10 @@ def main():
                 pages.append((pth, f.read()))
 
     out += [f"## Pages ({len(pages)})", ""]
-    titles, descs, total = {}, {}, 0
+    titles, descs, total, parsed = {}, {}, 0, []
     for label, html in pages:
         text, p, n = audit_page(label, html)
+        parsed.append(p)
         total += n
         out.append(text)
         if p.title:
@@ -458,6 +522,7 @@ def main():
             descs.setdefault(p.meta["description"], []).append(label)
 
     out += links_and_images(pages, is_url, args)
+    out += ai_signals(parsed)
 
     dup = [(t, ls) for t, ls in titles.items() if len(ls) > 1]
     dupd = [(t, ls) for t, ls in descs.items() if len(ls) > 1]
