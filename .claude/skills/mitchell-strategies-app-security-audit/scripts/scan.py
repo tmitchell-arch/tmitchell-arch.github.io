@@ -93,6 +93,15 @@ CHECKS = {
     415: "L15 Marketing email (CAN-SPAM)",
     416: "L16 DMCA agent for uploads",
     417: "L17 Accessibility",
+    # Speed: shown as S1..S8.
+    501: "S1 N+1 queries",
+    502: "S2 Missing indexes",
+    503: "S3 No caching for rarely-changing data",
+    504: "S4 Images not lazy-loaded",
+    505: "S5 No optimistic UI",
+    506: "S6 Loading the whole table",
+    507: "S7 Huge images",
+    508: "S8 Too much JavaScript",
 }
 
 SKIP_DIRS = {
@@ -263,6 +272,10 @@ P += [
     (414, "Text messages sent", r"\btwilio\b|@vonage|\bnexmo\b|messagebird|\bplivo\b|textmagic|PhoneNumber\s*:|sendSms|send_sms", "medium",
      "TCPA: written consent before marketing texts, honor STOP right away, no texts 9pm-8am local. $500-$1,500 per text."),
 ]
+P += [
+    (508, "Whole library imported for a small job", r"from\s+['\"](?:lodash|moment|underscore)['\"]|require\(\s*['\"](?:lodash|moment|underscore)['\"]\s*\)|import\s+\*\s+as\s+\w+\s+from\s+['\"](?:@mui/icons-material|react-icons(?:/\w+)?|lucide-react)['\"]", "low",
+     "Import just what you use (lodash/debounce, date-fns or dayjs instead of moment, named icon imports). Smaller bundle, faster first load."),
+]
 P = [(c, t, re.compile(r, re.I if c not in (3,) else 0), s, n) for c, t, r, s, n in P]
 
 # Repo-level "is this feature present / is a guard present" markers.
@@ -321,6 +334,11 @@ LLM_CALL = re.compile(r"\b(?:messages\.create|chat\.completions\.create|response
 USAGE_BUMP = re.compile(r"\b(?:credits|usage\w*|quota|tokens_used|messages_used|generations_used)\b\s*(?:[-+]=|:\s*[\w.]+\s*[-+]\s*1|=\s*[\w.]+\s*[-+]\s*1)|\.(?:increment|decrement)\(|rpc\(\s*['\"]\w*(?:decrement|increment|consume|deduct|use_credit)", re.I)
 EXTERNAL_CALL = re.compile(r"\bfetch\(\s*[`'\"]https?://|axios\.(?:get|post|put|request)\(|\bnew (?:OpenAI|Anthropic)\(|httpx\.", re.I)
 STRIPE_CREATE = re.compile(r"stripe\.(?:paymentIntents|charges|subscriptions|refunds|checkout\.sessions|invoices|transfers|payouts)\.create\(|stripe\.(?:PaymentIntent|Charge|Subscription|Refund|Transfer|Payout)\.create\(|stripe\.checkout\.Session\.create\(")
+N1_JS = re.compile(r"for\s*(?:await\s*)?\([^)]*\)\s*\{[^}]{0,400}?await\s+[^;\n]*?(?:prisma\.|\bdb\.|supabase\s*\.from|knex|\.query\(|\.findUnique|\.findFirst|\.findOne|\.findById|\bsql`)|\.(?:map|forEach)\(\s*async\b[^{]{0,80}\{?[^}]{0,300}?(?:prisma\.|\bdb\.|supabase\s*\.from|\.findUnique|\.findFirst|\.findOne|\.findById|\.query\()", re.S)
+N1_PY = re.compile(r"^[ \t]*for\s+\w+(?:\s*,\s*\w+)*\s+in\s+[^\n]+:[ \t]*\n(?:[ \t]+.*\n){0,6}?[ \t]+.*(?:\.objects\.(?:get|filter)\(|session\.query\(|cursor\.execute\(|\.execute\(\s*select)", re.M | re.I)
+FK_COL = re.compile(r"^\s*\"?(\w+)\"?\s+[\w ()]+?\breferences\b", re.I | re.M)
+SQL_INDEX = re.compile(r"create\s+(?:unique\s+)?index[^;]*?\bon\s+(?:only\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?\s*(?:using\s+\w+\s*)?\(\s*\"?(\w+)", re.I)
+UNBOUNDED = re.compile(r"\.from\(\s*['\"`]\w+['\"`]\s*\)\s*\.select\(|\.findMany\(|\.objects\.all\(\)", re.I)
 SQL_RLS = re.compile(r"alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:\"?public\"?\.)?\"?(\w+)\"?\s+enable\s+row\s+level\s+security", re.I)
 
 
@@ -379,6 +397,7 @@ def scan_repo(root, s):
     sql_views, sql_view_fixed = {}, set()
     server_files, manifests = [], []
     sql_limit_cols, sql_update_pol, sql_col_grant = {}, {}, set()
+    sql_fk, sql_indexed, big_images, lazy_pages = {}, set(), [], []
     gitignore = ""
     gi = os.path.join(root, ".gitignore")
     if os.path.exists(gi):
@@ -421,6 +440,13 @@ def scan_repo(root, s):
             if mm:
                 s.add(0, "Store listing mentions another platform", "medium", rel,
                       "Apple rejects listings that mention Android or Google Play (Guideline 2.3.10). Remove it.", mm.group(0), "confirmed")
+        if ext in (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tif", ".tiff") and "node_modules" not in rel:
+            try:
+                sz = os.path.getsize(path)
+            except Exception:
+                sz = 0
+            if sz > 500_000:
+                big_images.append((sz, rel))
         if ext == ".map" and is_client_path(rel):
             s.add(7, "Source map in a served folder", "low", rel,
                   "Lets anyone read your original source. Turn off production source maps or don't deploy them.", kind="confirmed")
@@ -544,6 +570,32 @@ def scan_repo(root, s):
                       "Stripe signs the raw body. Re-stringified JSON never matches, so this either always fails or gets 'fixed' by removing the check. Use await req.text() or express.raw().",
                       lines[ln - 1].strip() if ln <= len(lines) else "")
 
+        # ---- Speed: N+1 queries, unbounded lists, lazy images
+        if re.search(r"\.(js|jsx|ts|tsx|mjs|cjs|py|rb|php|go|vue|svelte|astro)$", rel):
+            nm = N1_JS.search(text) if not rel.endswith(".py") else N1_PY.search(text)
+            if nm:
+                ln = text[:nm.start()].count("\n") + 1
+                s.add(501, "Database call inside a loop (N+1)", "medium", f"{rel}:{ln}",
+                      "One query per item gets slow as data grows. Fetch it all at once with a join/include or one 'where id in (...)' query.",
+                      lines[ln - 1].strip() if ln <= len(lines) else "")
+            for um in UNBOUNDED.finditer(text):
+                window = text[um.end():um.end() + 400].split(";")[0]
+                if um.group(0).startswith(".from") and re.search(r"\.(?:range|limit|single|maybeSingle)\(|\.eq\(\s*['\"]id['\"]", window):
+                    continue
+                if "findMany" in um.group(0) and re.search(r"\b(?:take|first)\s*:", window):
+                    continue
+                if "objects.all" in um.group(0) and re.search(r"^\s*\[|paginat|\[:\d+\]", text[um.end():um.end() + 40]):
+                    continue
+                ln = text[:um.start()].count("\n") + 1
+                s.add(506, "List query with no limit", "low", f"{rel}:{ln}",
+                      "Fine with 50 rows, times out with 50,000. Paginate and cap the page size on the server.",
+                      lines[ln - 1].strip() if ln <= len(lines) else "")
+                break
+        if re.search(r"\.(html?|jsx|tsx|vue|svelte|astro)$", rel):
+            imgs = len(re.findall(r"<img\s", text, re.I))
+            if imgs >= 4 and not re.search(r"loading\s*=|next/image|NuxtImg|<Image\b", text):
+                lazy_pages.append((imgs, rel))
+
         # ---- Reliability checks in code files
         if re.search(r"\.(js|jsx|ts|tsx|mjs|cjs|py|rb|php|go)$", rel):
             def _ln(pos):
@@ -589,6 +641,12 @@ def scan_repo(root, s):
                     s.add(404, f"Sensitive data stored in '{m.group(1)}': {', '.join(sens)}", "medium",
                           f"{rel}:{text[:m.start()].count(chr(10)) + 1}",
                           "Encrypt it, limit who can read it, keep it only as long as you need, and have a breach plan.", kind="confirmed")
+            for m in SQL_CREATE.finditer(text):
+                body = text[m.end():m.end() + 6000].split(";")[0]
+                for c in FK_COL.findall(body):
+                    sql_fk.setdefault((m.group(1).lower(), c.lower()), f"{rel}:{text[:m.start()].count(chr(10)) + 1}")
+            for m in SQL_INDEX.finditer(text):
+                sql_indexed.add((m.group(1).lower(), m.group(2).lower()))
             for m in SQL_UPDATE_POLICY.finditer(text):
                 sql_update_pol.setdefault(m.group(1).lower(), f"{rel}:{text[:m.start()].count(chr(10)) + 1}")
             for m in SQL_COL_GRANT.finditer(text):
@@ -720,6 +778,25 @@ def scan_repo(root, s):
     if flags.get("mobile") and not flags["force_update"]:
         s.add(0, "Mobile app with no force-update check", "low", flags["mobile"][0],
               "People don't update. Check a minimum version at launch and block with an Update screen, so you can push everyone off a broken build.")
+
+    # ---- Speed, repo level
+    missing = {}
+    for (t, c), where in sql_fk.items():
+        if (t, c) not in sql_indexed:
+            missing.setdefault(t, ([], where))[0].append(c)
+    for t, (cols, where) in missing.items():
+        s.add(502, f"Foreign keys with no index on '{t}': {', '.join(cols)}", "low", where,
+              "Postgres doesn't index foreign keys for you. Add an index on each column you join, filter or check in RLS.", kind="confirmed")
+    if lazy_pages:
+        lazy_pages.sort(reverse=True)
+        s.add(504, f"{len(lazy_pages)} pages with 4+ images and none lazy-loaded", "low", lazy_pages[0][1],
+              "Add loading=\"lazy\" to images below the fold (not the top hero image) and set width/height. Most images: "
+              + ", ".join(f"{r} ({n})" for n, r in lazy_pages[:3]), kind="confirmed")
+    if big_images:
+        big_images.sort(reverse=True)
+        s.add(507, f"{len(big_images)} images over 500 KB", "low", big_images[0][1],
+              "Resize and compress (WebP/AVIF) to the size actually shown. Biggest: "
+              + ", ".join(f"{r} ({sz // 1000} KB)" for sz, r in big_images[:3]), kind="confirmed")
 
     # ---- Legal, repo level (checklist, not legal advice)
     if flags["signup"] and not flags["privacy"]:
@@ -1003,6 +1080,11 @@ def main():
         fs = by_check[c]
         worst = fs[0]["severity"] if fs else "-"
         print(f"    {CHECKS[c]:<56} {len(fs):>3} leads  worst: {worst}")
+    print("\nSpeed:")
+    for c in range(501, 509):
+        fs = by_check[c]
+        worst = fs[0]["severity"] if fs else "-"
+        print(f"    {CHECKS[c]:<56} {len(fs):>3} leads  worst: {worst}")
     print("\nLegal and compliance (a checklist, not legal advice):")
     for c in range(401, 418):
         fs = by_check[c]
@@ -1012,7 +1094,7 @@ def main():
     for f in s.findings:
         if f["severity"] in ("critical", "high"):
             c = f["check"]
-            lab = (f"L{c - 400}" if c > 400 else f"R{c - 300}" if c > 300 else f"B{c - 200}" if c > 200
+            lab = (f"S{c - 500}" if c > 500 else f"L{c - 400}" if c > 400 else f"R{c - 300}" if c > 300 else f"B{c - 200}" if c > 200
                    else f"A{c - 100}" if c > 100 else f"#{c}")
             print(f"[{f['severity'].upper()}] {lab} {f['title']} @ {f['where']}")
             if f["evidence"]:

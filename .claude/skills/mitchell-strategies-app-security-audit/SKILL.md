@@ -1,6 +1,6 @@
 ---
 name: mitchell-strategies-app-security-audit
-description: Mitchell Strategies App Security Audit. Audits an app for the 16 common ways vibe-coded apps get hacked (XSS, open /admin and private routes, secrets in the browser, IDOR, price tampering and fake payment webhooks, no login rate limit, exposed .env, role=admin at signup, Supabase RLS off, coupon race conditions, prompt injection, malicious uploads, SSRF, unsigned JWTs, lookalike usernames, timing leaks), 12 baseline checks (SQL injection, password storage, input validation, HTTPS, cookies, CSRF, CORS, security headers, debug mode, dependencies, secrets in git history, logging), and 13 pen-test-level checks that run when the app has the feature (bcrypt limits, Math.random tokens, 2FA replay, ReDoS, Microsoft login spoofing, GraphQL, SAML, CBC crypto, template injection, XXE, WebSockets, cache poisoning, own HTTP/2 proxy). Also checks reliability on real networks (offline, slow 3G, blocked or slow APIs, AI provider down, double submits, expired logins, broken images, blank error screens, deleted deep links, losing signal after paying) and legal/compliance risks (privacy policy, trackers before consent, deletion, kids, subscriptions, AI claims, fake reviews, chatbot guardrails, biometrics, recording, training data, SMS, email, DMCA, accessibility). Proposes a fix plan, runs an adversarial review, applies approved fixes one at a time on a safety branch, proves each with a test, and writes a SECURITY-REPORT.md with launch-readiness reminders. Has a 10-minute quick mode. Use whenever the user builds, finishes, ships, launches, deploys or reviews an app, website, API or backend, adds a big feature, leaks a key, or asks for a security check, pen test, hardening pass, pre-launch check or "is my app safe".
+description: Mitchell Strategies App Security Audit. Audits an app for the 16 common ways vibe-coded apps get hacked (XSS, open /admin and private routes, secrets in the browser, IDOR, price tampering and fake payment webhooks, no login rate limit, exposed .env, role=admin at signup, Supabase RLS off, coupon race conditions, prompt injection, malicious uploads, SSRF, unsigned JWTs, lookalike usernames, timing leaks), 12 baseline checks (SQL injection, password storage, input validation, HTTPS, cookies, CSRF, CORS, security headers, debug mode, dependencies, secrets in git history, logging), and 13 pen-test-level checks that run when the app has the feature (bcrypt limits, Math.random tokens, 2FA replay, ReDoS, Microsoft login spoofing, GraphQL, SAML, CBC crypto, template injection, XXE, WebSockets, cache poisoning, own HTTP/2 proxy). Also checks reliability on real networks (offline, slow 3G, blocked or slow APIs, AI provider down, double submits, expired logins, broken images, blank error screens, deleted deep links, losing signal after paying), speed (N+1 queries, missing indexes, caching, lazy-loaded images, optimistic UI, pagination, image size, bundle size), and legal/compliance risks (privacy policy, trackers before consent, deletion, kids, subscriptions, AI claims, fake reviews, chatbot guardrails, biometrics, recording, training data, SMS, email, DMCA, accessibility). Proposes a fix plan, runs an adversarial review, applies approved fixes one at a time on a safety branch, proves each with a test, and writes a SECURITY-REPORT.md with launch-readiness reminders. Has a 10-minute quick mode. Use whenever the user builds, finishes, ships, launches, deploys or reviews an app, website, API or backend, adds a big feature, leaks a key, or asks for a security check, pen test, hardening pass, pre-launch check or "is my app safe".
 ---
 
 # Mitchell Strategies App Security Audit
@@ -13,6 +13,7 @@ Check the app in five groups, have independent reviewers try to break it, get th
 | Baseline B1–B12 | `references/baseline.md` | Always |
 | Advanced A1–A13 | `references/advanced.md` | Only if the app has the feature |
 | Reliability R1–R11 | `references/reliability.md` | Any app with users and network calls |
+| Speed S1–S8 | `references/speed.md` | Any app with users and a database or API |
 | Legal L1–L17 | `references/legal.md` | L1, L3, L4, L7, L17 always; the rest if the app has the feature |
 | Playbooks | `references/launch.md` | Leaked keys, quick mode, double-check tools, launch reminders |
 
@@ -44,7 +45,7 @@ python3 <skill-dir>/scripts/scan.py <project-root> --out <project-root>/.securit
 python3 <skill-dir>/scripts/scan.py <project-root> --url https://example.com --out <project-root>/.security-scan.json
 ```
 
-`<skill-dir>` is the folder this file is in. No dependencies. It scans the files, the full git history for secrets, and (with `--url`) the live site. It prints a summary per group and writes JSON. JSON check IDs: core 1–16, advanced 101–113 (A1 = 101), baseline 201–212 (B1 = 201), reliability 301–311 (R1 = 301), legal 401–417 (L1 = 401), extras 0.
+`<skill-dir>` is the folder this file is in. No dependencies. It scans the files, the full git history for secrets, and (with `--url`) the live site. It prints a summary per group and writes JSON. JSON check IDs: core 1–16, advanced 101–113 (A1 = 101), baseline 201–212 (B1 = 201), reliability 301–311 (R1 = 301), speed 501–508 (S1 = 501), legal 401–417 (L1 = 401), extras 0.
 
 Then run the read-only dependency audit for the stack, if the tool is already there: `npm audit --omit=dev`, `pnpm audit --prod`, `yarn npm audit`, `pip-audit`, `bundle audit`. Don't install an audit tool without asking.
 
@@ -55,6 +56,7 @@ The scanner gives leads, not verdicts. It uses patterns, so it misses things and
 - **Core 16** (`checks.md`) and **Baseline 12** (`baseline.md`): every one, every time. Read the actual code: every route, every DB read and write, every auth path. Do this even when the scanner found nothing. Server-side authorization (checks 2, 4, 5, 8, 9) can't be pattern-matched well and is where most real holes are.
 - **Advanced 13** (`advanced.md`): first check whether the feature exists. If not, mark N/A with one line saying how you can tell, and move on.
 - **Reliability 11** (`reliability.md`): read every screen that loads or submits data, not just the API code. Most problems are missing states (loading, error, empty, retry, timeout).
+- **Speed 8** (`speed.md`): measure first (Lighthouse, query counts), then look for N+1 queries, missing indexes, unbounded lists, heavy images and bundles. Speed fixes must never weaken security: no per-user data in shared caches, no optimistic UI on payments.
 - **Legal 17** (`legal.md`): check the code, the privacy policy, the terms and the marketing copy. Treat it as a checklist, not legal advice, and say so.
 
 For each check, decide:
@@ -79,7 +81,7 @@ For apps with many users or payments, suggest to the user (don't set up without 
 
 Post the audit in chat:
 1. The "yes" items, worst first, all groups together, each with file:line and the fix. Then "can't tell", then a one-line list of "no" items.
-2. A numbered fix plan in this order: **leaked or exposed keys → database access (RLS, views, IDOR, user-editable limits) → login and admin routes → payments → everything else.** High-risk legal items (public data, trackers firing before consent, broken deletion promises) go with "database access". Reliability and the remaining legal items come last. Within each group, smallest safe change first.
+2. A numbered fix plan in this order: **leaked or exposed keys → database access (RLS, views, IDOR, user-editable limits) → login and admin routes → payments → everything else.** High-risk legal items (public data, trackers firing before consent, broken deletion promises) go with "database access". Reliability, speed and the remaining legal items come last. Within each group, smallest safe change first.
 3. **Settings the user must check or change**, which you can't see or do from the repo. Name the exact setting and where it lives, e.g. "Supabase → Authentication → Rate Limits", "Vercel → Project → Settings → Environment Variables", "AWS EC2 → Modify instance metadata options → IMDSv2 required", "Cloudflare → Caching → Cache Rules". Include key rotation (leaked-key plan in `launch.md`).
 
 Then stop and ask which items to fix. If the user already said to go ahead without asking, skip the wait.
@@ -89,7 +91,7 @@ Then stop and ask which items to fix. If the user already said to go ahead witho
 1. **Back up first.** Commit or stash nothing of the user's without asking; if the working tree is clean and you're on a main branch, create a branch such as `security-pass` so every change is easy to review or undo. Tell the user the branch name.
 2. Fix one approved item at a time, using the fix in the reference file and the project's existing libraries and style.
 3. After each fix, run the project's checks (tests, typecheck, lint, build, whichever exist). If one fails, fix or revert before moving on.
-4. **Prove it like an attacker.** Run the check's **Test** from the reference file (reliability tests use network throttling, offline mode and blocked requests; see `reliability.md`). If the app runs locally, run it (curl, a script, or a test file added to the project's suite). If it can't run, write the test as an automated test or give the user the exact steps. A fix only counts as Fixed once its test passes; otherwise it's Needs you.
+4. **Prove it like an attacker.** Run the check's **Test** from the reference file (reliability tests use network throttling, offline mode and blocked requests; see `reliability.md`. Speed fixes are proven with before and after numbers; see `speed.md`). If the app runs locally, run it (curl, a script, or a test file added to the project's suite). If it can't run, write the test as an automated test or give the user the exact steps. A fix only counts as Fixed once its test passes; otherwise it's Needs you.
 
 **Never do these without asking first**, even if a fix needs it:
 - Install, upgrade or remove a package (including `npx` tools that download).
@@ -136,6 +138,9 @@ Stack: <the one-line map from step 1>
 
 ## Reliability checks (R1–R11)
 <same columns, all 11 rows, every time>
+
+## Speed checks (S1–S8)
+<same columns, all 8 rows, every time. In "Tested", give the before and after numbers (load time, query count, page weight).>
 
 ## Legal and compliance checks (L1–L17)
 A checklist, not legal advice. <same columns, all 17 rows, every time. N/A rows get one line on how you can tell.>
