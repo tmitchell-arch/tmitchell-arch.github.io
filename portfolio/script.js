@@ -4,9 +4,9 @@
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
   /* A value you can drag, throw and catch again. It keeps your speed when you let go. */
-  function rail({ el, start, last, unit, paint, settle, skip, locked }) {
+  function rail({ el, start, last, unit, paint, settle, skip, locked, one }) {
     const o = { p: start, v: 0, target: start, raf: 0, moved: false };
-    let drag = null, hist = [];
+    let drag = null, hist = [], from = start;
 
     function spring(target, damping = 1) {
       o.target = target;
@@ -30,6 +30,7 @@
     el.addEventListener('pointerdown', (e) => {
       if (e.button > 0 || e.target.closest(skip)) return;
       drag = { x: e.clientX, live: false };
+      from = o.target;
       hist = [[e.timeStamp, e.clientX]];
     });
     el.addEventListener('pointermove', (e) => {
@@ -60,7 +61,9 @@
       el.classList.remove('held');
       const a = hist[0], b = hist[hist.length - 1], dt = b[0] - a[0];
       o.v = e.timeStamp - b[0] < 80 && dt > 0 ? -(b[1] - a[1]) / dt * 1000 / unit() : 0;
-      spring(clamp(Math.round(o.p + o.v * 0.499), 0, last), Math.abs(o.v) > 0.4 ? 0.82 : 1);
+      let next = Math.round(o.p + o.v * 0.499);
+      if (one) next = clamp(next, from - 1, from + 1);
+      spring(clamp(next, 0, last), Math.abs(o.v) > 0.4 ? 0.82 : 1);
     };
     el.addEventListener('pointerup', release);
     el.addEventListener('pointercancel', release);
@@ -99,12 +102,15 @@
     track.style.transform = `translateX(${-p * 100}%)`;
     titles.forEach((t, i) => { t.style.transform = `translateX(${(p - i) * 100}%)`; });
   };
+  const count = stage.querySelector('.count');
   const wallAt = (i) => {
+    count.textContent = `${i + 1} of ${walls.length}`;
+    [i - 1, i + 1, i + 2].forEach((n) => { const a = walls[n] && walls[n].querySelector('.art'); if (a) a.loading = 'eager'; });
     walls.forEach((w, n) => { w.querySelector('.about-it').inert = n !== i; });
     arrows[0].disabled = i === 0;
     arrows[1].disabled = i === walls.length - 1;
   };
-  const w = rail({ el: stage, start: 0, last: walls.length - 1, unit: () => stage.clientWidth, paint: paintWalls, settle: wallAt, skip: 'a,button', locked: () => false });
+  const w = rail({ el: stage, start: 0, last: walls.length - 1, unit: () => stage.clientWidth, paint: paintWalls, settle: wallAt, skip: 'a,button', locked: () => false, one: true });
   arrows[0].addEventListener('click', () => w.to(w.target - 1));
   arrows[1].addEventListener('click', () => w.to(w.target + 1));
   stage.addEventListener('keydown', (e) => {
@@ -157,6 +163,17 @@
   new ResizeObserver(() => paintDoors(d.p)).observe(strip);
   paintDoors(1);
 
+  /* Websites: show the rest */
+  const sites = document.querySelector('#sites'), more = document.querySelector('.more'), extra = sites.querySelectorAll('.extra');
+  more.textContent = `View ${extra.length} more`;
+  more.addEventListener('click', () => {
+    const open = sites.classList.toggle('all');
+    more.setAttribute('aria-expanded', open);
+    more.textContent = open ? 'Show fewer' : `View ${extra.length} more`;
+    if (open) { if (more.matches(':focus-visible')) sites.querySelector('a.extra').focus({ preventScroll: true }); }
+    else more.scrollIntoView({ block: 'center', behavior: 'instant' });
+  });
+
   /* Ad account tabs */
   const tabs = [...document.querySelectorAll('.tabs button')], panels = [...document.querySelectorAll('.panel')];
   const pick = (i, focus) => {
@@ -171,6 +188,20 @@
     });
   });
   pick(0);
+  panels.forEach((p) => {
+    const cases = [...p.querySelectorAll('.case')], [back, next] = p.querySelectorAll('.round'), n = p.querySelector('.count');
+    let at = 0;
+    const show = (i) => {
+      at = i;
+      cases.forEach((c, k) => { c.hidden = k !== i; });
+      n.textContent = `${i + 1} of ${cases.length}`;
+      back.disabled = i === 0;
+      next.disabled = i === cases.length - 1;
+    };
+    back.addEventListener('click', () => show(at - 1));
+    next.addEventListener('click', () => show(at + 1));
+    show(0);
+  });
 
   /* Logo size */
   const size = document.querySelector('.size input'), out = document.querySelector('.size output'), logos = document.querySelector('.logos');
