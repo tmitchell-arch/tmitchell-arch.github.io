@@ -57,6 +57,8 @@ h2 { font-size: clamp(38px, 5.2vw, 76px); font-weight: 800; letter-spacing: -0.0
   --m: linear-gradient(#000 50%, transparent 84%), linear-gradient(90deg, transparent 2%, #000 26%, #000 74%, transparent 98%);
   -webkit-mask-image: var(--m); mask-image: var(--m); -webkit-mask-composite: source-in; mask-composite: intersect; }
 .hero h1 { position: relative; font-size: clamp(76px, 13.4vw, 196px); font-weight: 800; letter-spacing: -0.03em; line-height: 0.88; opacity: 0.68; }
+.hero .name { position: relative; }
+.hero .role { margin: 22px 0 0 0.12em; font-size: clamp(22px, 2.3vw, 34px); font-weight: 600; letter-spacing: -0.015em; line-height: 1.15; }
 .hero .intro { position: relative; max-width: 400px; display: flex; flex-direction: column; align-items: flex-start; gap: 26px; font-size: 22px; line-height: 1.4; }
 .hero .btn { font-size: 18px; }
 
@@ -187,8 +189,9 @@ footer small { margin-top: 40px; font-size: 16px; font-weight: 600; }
 
 /* Phone */
 @media (max-width: 640px) {
-  .hero { min-height: 780px; padding-top: 108px; padding-bottom: 44px; }
-  .hero .face { top: 190px; left: 50%; width: 620px; height: 620px; transform: translateX(-50%); }
+  .hero { min-height: 780px; padding-top: 94px; padding-bottom: 40px; }
+  .hero .role { margin-top: 12px; font-size: 21px; }
+  .hero .face { top: 242px; left: 50%; width: 560px; height: 560px; transform: translateX(-50%); }
   .hero h1 { font-size: clamp(68px, 22vw, 110px); }
   .hero .intro { font-size: 19px; gap: 20px; text-shadow: 0 1px 12px rgba(11, 11, 12, 0.7); }
   .wall { height: 740px; }
@@ -218,4 +221,13 @@ footer small { margin-top: 40px; font-size: 16px; font-weight: 600; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Small phones */
+@media (max-width: 380px) {
+  .bar { padding: 0 10px; }
+  .nav { gap: 10px; padding-left: 18px; }
+  .nav .home { font-size: 16px; }
+  .nav .cta { padding: 10px 14px; }
+  .js .nav .menu { padding: 0 12px; }
 }
